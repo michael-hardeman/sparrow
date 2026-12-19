@@ -6,14 +6,10 @@ with Sparrow.Client;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.IO.Process;
-with Sparrow.Json; use Sparrow.Json;
-with Sparrow.Json.Builders; use Sparrow.Json.Builders;
-with Sparrow.Jwt;
-with Sparrow.Jwt.Key_Sets; use Sparrow.Jwt.Key_Sets;
+with Sparrow.Json; use Sparrow.Json; use Sparrow.Json.Builders;
+with Sparrow.Jwt; use Sparrow.Jwt.Key_Sets;
 with Sparrow.Logs;
-with Sparrow.Postgres; use Sparrow.Postgres;
-with Sparrow.Postgres.Migrations;
-with Sparrow.Postgres.Queries; use Sparrow.Postgres.Queries;
+with Sparrow.Postgres; use Sparrow.Postgres; use Sparrow.Postgres.Queries;
 with Sparrow.Times; use Sparrow.Times;
 
 package body Note_Routes is

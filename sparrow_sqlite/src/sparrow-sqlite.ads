@@ -11,15 +11,10 @@
 --  NOT NULL, CHECK or FOREIGN KEY constraint refused a write. Reading a column of the wrong type converts as
 --  SQLite does; reading with no current row gives "", 0 or False.
 --
---     Prepare (Db, Find, "SELECT id, name FROM users WHERE email = ?");
---     ...
---     Bind (Find, 1, Email);
---     for Row in Rows (Find) loop ... Row.Integer_Value ("id") ... Row.Text ("name") ... end loop;
---     Reset (Find);
---
 --  A Statement is finalized, and a Database closed, when it goes out of scope (or on Finalize and Close).
---  Sparrow.Sqlite.Per_Worker keeps one Database per worker task of a server.
+--  Migrations applies a schema in steps; Per_Worker keeps one Database per worker task of a server.
 with Ada.Iterator_Interfaces;
+with Sparrow.Migrations;
 with Sparrow.Times;
 private with Ada.Finalization;
 private with System;
@@ -111,10 +106,6 @@ package Sparrow.Sqlite is
 
    --  The same by column name (as the SELECT names it: use AS for expressions). Column_Index is 0 when there
    --  is no such column; the others raise Database_Error then, as a misspelt name is a bug to find early.
-   --
-   --     while Next_Row (Query) loop
-   --        Show (Integer_Value (Query, "id"), Text (Query, "title"));
-   --     end loop;
    function Column_Index (This : Statement; Name : String) return Natural;
    function Is_Null (This : Statement; Name : String) return Boolean;
    function Text (This : Statement; Name : String) return UTF8_String;
@@ -125,11 +116,6 @@ package Sparrow.Sqlite is
 
    ---------------------------------------------------------------------------------------------------------------
    --  Iterating over the rows: each step of the loop is a Next_Row.
-   --
-   --     Bind (Find, 1, Email);
-   --     for Row in Rows (Find) loop
-   --        Show (Row.Integer_Value ("id"), Row.Text ("name"));
-   --     end loop;
 
    --  The current row of a statement, its columns by name or number as above.
    type Row is tagged private;
@@ -155,6 +141,55 @@ package Sparrow.Sqlite is
 
    --  Steps This through its rows. Leaving the loop early leaves the rest unread: Reset before running it again.
    function Rows (This : in out Statement) return Row_Iterators.Forward_Iterator'Class;
+
+   ---------------------------------------------------------------------------------------------------------------
+   --  Applies Sparrow.Migrations steps to a SQLite database, recording each version in a schema_migrations table.
+   --
+   --  Apply runs every pending step in one BEGIN IMMEDIATE transaction, so programs starting together apply each
+   --  step once and a failing step leaves the database as it was. A step's SQL may hold several statements but
+   --  not its own BEGIN or COMMIT. A database already past the last step (a newer program has run) is left alone.
+
+   package Migrations is
+
+      subtype Migration_Step is Sparrow.Migrations.Migration_Step;
+      subtype Step_List is Sparrow.Migrations.Step_List;
+
+      No_Steps : Step_List renames Sparrow.Migrations.No_Steps;
+
+      function Step (Version : Positive; Sql : String) return Migration_Step renames Sparrow.Migrations.Step;
+
+      --  Bring This up to the last step. Raises Program_Error when versions do not increase, and Database_Error
+      --  naming the step when one fails (nothing of the run is then kept).
+      procedure Apply (This : in out Database; Steps : Step_List);
+
+      --  The last version applied; 0 for a database never migrated.
+      function Version (This : in out Database) return Natural;
+
+   end Migrations;
+
+   ---------------------------------------------------------------------------------------------------------------
+   --  One Database per worker task, all on the same file: what a server's handlers need, since a connection
+   --  belongs to one task. Instantiate at library level, give the server Open and Close as its worker hooks, and
+   --  in a handler use the worker's own Connection.
+
+   generic
+      type Worker_Index is range <>;                --  Sparrow.Http.Worker_Id
+      Path     : String;
+      Settings : Options := Default_Options;
+      Schema   : String := "";                      --  run by every Open (one at a time): use IF NOT EXISTS
+      Steps    : Migrations.Step_List := Migrations.No_Steps;   --  applied by the first Open (see Migrations)
+   package Per_Worker is
+
+      procedure Open (Worker : Worker_Index);
+      procedure Close (Worker : Worker_Index);
+
+      type Reference (Element : not null access Database) is limited null record
+         with Implicit_Dereference => Element;
+
+      --  The worker's own connection.
+      function Connection (Worker : Worker_Index) return Reference;
+
+   end Per_Worker;
 
 private
 

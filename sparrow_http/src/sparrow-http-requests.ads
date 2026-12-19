@@ -24,6 +24,9 @@ package Sparrow.Http.Requests with SPARK_Mode is
    function Header (This : Request; Name : String) return String;
    function Has_Header (This : Request; Name : String) return Boolean;
 
+   --  The last header called Name, when a request repeats it: the one the nearest proxy added.
+   function Last_Header (This : Request; Name : String) return String;
+
    --  Whether the Content-Type header names Media_Type ("application/json"), ignoring case and any parameters
    --  ("; charset=utf-8").
    function Has_Content_Type (This : Request; Media_Type : String) return Boolean;

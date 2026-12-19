@@ -1,9 +1,10 @@
+with Ada.Directories;
+with Ada.Streams.Stream_IO;
+with Ada.Strings.Fixed;
 with Checks; use Checks;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Json;
-with Sparrow.Templates; use Sparrow.Templates;
-with Sparrow.Templates.Bindings; use Sparrow.Templates.Bindings;
-with Sparrow.Templates.Json_Data; use Sparrow.Templates.Json_Data;
+with Sparrow.Templates; use Sparrow.Templates; use Sparrow.Templates.Bindings; use Sparrow.Templates.Json_Data;
 
 procedure Template_Tests is
    use Sparrow;
@@ -77,6 +78,11 @@ begin
    begin
       Compile (Page, "ok {{#x}} no close", Valid);
       Check (not Valid and then Error_Position (Page) = 4, "error position");
+      Equal (Error_Message (Page), "line 1: a section that is never closed", "error message");
+      Compile (Page, "one" & LF & "two {{/x}}", Valid);
+      Equal (Error_Message (Page), "line 2: a closing tag that does not match the open section", "error line");
+      Compile (Page, "fine", Valid);
+      Equal (Error_Message (Page), "", "no error message after a good compile");
       Free (Page);
    end;
 
@@ -109,6 +115,12 @@ begin
    begin
       Load_Directory (Pages, "templates", Loaded, Failed);
       Check (Loaded = 2 and then Failed = 1, "load a directory");
+      Equal (Failures (Pages), "templates/broken.mustache: line 1: a section that is never closed" & LF,
+             "which file failed, and why");
+      Load_Directory (Pages, "no_such_directory", Loaded, Failed);
+      Check (Loaded = 0 and then Failed = 1
+             and then Ada.Strings.Fixed.Index (Failures (Pages), "no_such_directory: ") > 0,
+             "a missing directory is named");
       Check (Contains (Pages, "page") and then not Contains (Pages, "broken"), "named by file");
       Set (Items, "title", "T");
       Set (Items, "name", "x", Within => Add_Item (Items, "items"));
@@ -130,6 +142,53 @@ begin
       end;
       Free (Into);
       Free (Items);
+      Free (Pages);
+   end;
+
+   --  Reloading: each rendering sees the files as they are.
+   declare
+      Folder : constant String := "obj/reloaded_templates";
+      Pages  : Library;
+      Into   : Buffer;
+
+      procedure Write (Name : String; Text : String) is
+         File : Ada.Streams.Stream_IO.File_Type;
+      begin
+         Ada.Streams.Stream_IO.Create (File, Name => Folder & "/" & Name);
+         String'Write (Ada.Streams.Stream_IO.Stream (File), Text);
+         Ada.Streams.Stream_IO.Close (File);
+      end Write;
+
+      function Page return String is
+         Found : Boolean;
+      begin
+         Clear (Into);
+         Render (Pages, "page", Data, Into, Found);
+         return (if Found then Content (Into) else "<absent>");
+      end Page;
+
+      Loaded, Failed : Natural;
+      Valid          : Boolean;
+   begin
+      Ada.Directories.Create_Path (Folder);
+      if Ada.Directories.Exists (Folder & "/part.mustache") then
+         Ada.Directories.Delete_File (Folder & "/part.mustache");
+      end if;
+      Write ("page.mustache", "one {{> coded}}");
+      Add (Pages, "coded", "c", Valid);
+      Load_Directory (Pages, Folder, Loaded, Failed, Reload => True);
+      Check (Valid and then Loaded = 1 and then Failed = 0, "load to reload");
+      Equal (Page, "one c", "reload: as loaded, with a template from Add");
+      Write ("page.mustache", "two {{> part}}");
+      Write ("part.mustache", "p");
+      Equal (Page, "two p", "reload: an edited file and an added one");
+      Write ("part.mustache", "<b>" & LF & "{{#x}}");
+      Equal (Page, "<pre>" & Folder & "/part.mustache: line 2: a section that is never closed" & LF & "</pre>",
+             "reload: a failure in place of the page");
+      Write ("part.mustache", "q");
+      Equal (Page, "two q", "reload: mended");
+      Equal (Failures (Pages), "", "reload: the library itself is unchanged");
+      Free (Into);
       Free (Pages);
    end;
 

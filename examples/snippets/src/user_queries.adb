@@ -1,10 +1,10 @@
-with Ada.Text_IO;
 with Sparrow; use Sparrow;
+with Sparrow.Console;
 with Sparrow.Migrations;
-with Sparrow.Postgres.Migrations;
-with Sparrow.Postgres.Queries; use Sparrow.Postgres.Queries;
 
 package body User_Queries is
+
+   use Sparrow.Postgres.Queries;
 
    Steps : constant Sparrow.Migrations.Step_List :=
      [Sparrow.Migrations.Step
@@ -28,8 +28,7 @@ package body User_Queries is
    begin
       Query (Db, Find_User, [+UTF8_String (Email)], Result);
       for Row in Rows (Db, Result) loop
-         Ada.Text_IO.Put_Line
-           (Row.Integer_Value ("id")'Image & " " & String (Row.Text ("name")));
+         Console.Put_Line (Row.Text ("id") & " " & Row.Text ("name"));
       end loop;
    end Print_User;
 

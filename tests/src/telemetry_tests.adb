@@ -1,7 +1,10 @@
 --  Metrics, the health routes, and spans exported to an OpenTelemetry collector (a route of the server under test
 --  plays the collector).
+with Ada.Exceptions;
 with Ada.Strings.Fixed;
+with Ada.Text_IO;
 with Checks; use Checks;
+with GNAT.OS_Lib;
 with Sparrow; use Sparrow;
 with Sparrow.Buffers;
 with Sparrow.Client;
@@ -10,8 +13,10 @@ with Sparrow.Http.Health;
 with Sparrow.Http.Routers; use Sparrow.Http.Routers;
 with Sparrow.Http.Servers;
 with Sparrow.Http.Spans;
+with Sparrow.IO;
+with Sparrow.IO.Process;
+with Sparrow.IO.Sockets;
 with Sparrow.Json; use Sparrow.Json;
-with Sparrow.Json.Iteration;
 with Sparrow.Logs;
 with Sparrow.Metrics;
 with Sparrow.Open_Telemetry;
@@ -162,6 +167,21 @@ procedure Telemetry_Tests is
       end Finished;
    end Server;
 
+   procedure Await_Server is
+      Socket  : Sparrow.IO.Descriptor;
+      Failure : Sparrow.IO.Error;
+   begin
+      for Attempt in 1 .. 1000 loop
+         Sparrow.IO.Sockets.Connect (Sparrow.IO.Sockets.Loopback, Port, Socket, Failure);
+         if Sparrow.IO.Succeeded (Failure) then
+            Sparrow.IO.Close (Socket);
+            return;
+         end if;
+         Sparrow.IO.Process.Sleep (10);
+      end loop;
+      raise Program_Error with "the server did not start: " & Sparrow.IO.Message (Failure);
+   end Await_Server;
+
    function Fetch (Path : String; Headers : String := "") return String is
       Answer : Sparrow.Client.Response;
    begin
@@ -245,10 +265,7 @@ begin
 
    --  Sample only what callers ask for, so that the export's own requests are not traced.
    Open_Telemetry.Start (Service => "telemetry-tests", Endpoint => Base & "/v1/traces", Sample_Ratio => 0.0);
-   for Attempt in 1 .. 200 loop
-      exit when Contains (Fetch ("/healthz"), "200");
-      delay 0.01;
-   end loop;
+   Await_Server;
 
    Equal (Fetch ("/healthz"), " 200 ok", "/healthz");
    Equal (Fetch ("/readyz"), " 200 ready", "/readyz when the check passes");
@@ -321,4 +338,8 @@ begin
    Server.Finished (Problem);
    Check (not Problem, "the server ran and stopped");
    Finish ("telemetry");
+exception
+   when Problem : others =>
+      Ada.Text_IO.Put_Line ("FAIL: telemetry: " & Ada.Exceptions.Exception_Information (Problem));
+      GNAT.OS_Lib.OS_Exit (1);   --  leaving normally would wait for the server task forever
 end Telemetry_Tests;

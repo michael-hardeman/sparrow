@@ -69,13 +69,13 @@ justification = "UTF-8:"     # the comment must contain this marker, e.g.  --  U
 "sparrow_http/src/sparrow-http-multipart.adb" = 1
 "sparrow_http/src/sparrow-http-responses.adb" = 1
 "sparrow_http/src/sparrow-http-sessions.adb" = 2
-"sparrow_json/src/sparrow-json.adb" = 6
-"sparrow_jwt/src/sparrow-jwt-key_sets.adb" = 3
+"sparrow_json/src/impl/sparrow-json.adb" = 6
+"sparrow_jwt/src/impl/sparrow-jwt-key_sets.adb" = 3
 "sparrow_open_telemetry/src/sparrow-open_telemetry.adb" = 10
-"sparrow_postgres/src/sparrow-postgres-queries.adb" = 4
-"sparrow_postgres/src/sparrow-postgres.adb" = 1
-"sparrow_templates/src/sparrow-templates-bindings-add_rows.adb" = 1
-"sparrow_templates/src/sparrow-templates.adb" = 5
+"sparrow_postgres/src/impl/sparrow-postgres-queries.adb" = 4
+"sparrow_postgres/src/impl/sparrow-postgres.adb" = 1
+"sparrow_templates/src/impl/sparrow-templates-bindings-add_rows.adb" = 1
+"sparrow_templates/src/impl/sparrow-templates.adb" = 5
 
 # --- Decision 0007: portable specs ------------------------------------------------------------------------
 # The specs at the top of sparrow_io/src name no system call: platform code lives in its subdirectories.

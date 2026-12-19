@@ -3,8 +3,7 @@ with Ada.Strings.Fixed;
 with Ada.Text_IO;
 with Checks; use Checks;
 with Sparrow.Client;
-with Sparrow.S3; use Sparrow.S3;
-with Sparrow.S3.Signatures; use Sparrow.S3.Signatures;
+with Sparrow.S3; use Sparrow.S3; use Sparrow.S3.Signatures;
 
 --  Signature V4 against AWS's own examples, then against the MinIO that s3_server.sh starts (skipped when
 --  nothing listens on localhost:19000).

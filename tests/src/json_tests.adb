@@ -1,10 +1,7 @@
 with Ada.Strings.Unbounded;
 with Checks; use Checks;
 with Sparrow.Buffers; use Sparrow.Buffers;
-with Sparrow.Json; use Sparrow.Json;
-with Sparrow.Json.Builders;
-with Sparrow.Json.Iteration;
-with Sparrow.Json.Writers; use Sparrow.Json.Writers;
+with Sparrow.Json; use Sparrow.Json; use Sparrow.Json.Writers;
 
 procedure Json_Tests is
    use Sparrow;

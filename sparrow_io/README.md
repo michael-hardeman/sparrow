@@ -28,6 +28,7 @@ sparrow_io = "~1.0.0"
 | `Sparrow.IO.Events` | `Poller` (watch descriptors, wait for readiness) and `Waker` (wake a poller from another task) |
 | `Sparrow.IO.Process` | Wall and monotonic clocks, `Environment`, `Sleep`, processor count, descriptor limits, signals, `Log` (one whole line to stderr) |
 | `Sparrow.Logs` | Structured logging: levels, typed fields, text or JSON lines, replaceable sink |
+| `Sparrow.Console` | `Put` and `Put_Line` for `UTF8_String`, to standard output |
 | `Sparrow.Metrics` | Counters, gauges and histograms on atomic integers, in the Prometheus text format |
 
 ## Readiness events

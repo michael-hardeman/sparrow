@@ -3,7 +3,6 @@ with Sparrow.Http; use Sparrow.Http;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Json; use Sparrow.Json;
-with Sparrow.Json.Builders;
 
 package body Bookmarks is
 

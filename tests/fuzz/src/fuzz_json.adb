@@ -4,8 +4,7 @@
 --  writing that second document gives the same text: reading and writing agree on every value.
 with Fuzz_Driver; use Fuzz_Driver;
 with Sparrow.Buffers; use Sparrow.Buffers;
-with Sparrow.Json; use Sparrow.Json;
-with Sparrow.Json.Writers; use Sparrow.Json.Writers;
+with Sparrow.Json; use Sparrow.Json; use Sparrow.Json.Writers;
 
 procedure Fuzz_Json is
 

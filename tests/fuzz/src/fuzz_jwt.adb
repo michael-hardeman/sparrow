@@ -7,9 +7,8 @@
 with Fuzz_Driver; use Fuzz_Driver;
 with Sparrow.Encoding;
 with Sparrow.Json;
-with Sparrow.Crypto.Public_Keys;
+with Sparrow.Crypto;
 with Sparrow.Jwt; use Sparrow.Jwt;
-with Sparrow.Jwt.Key_Sets;
 with Sparrow.Times;
 
 procedure Fuzz_Jwt is

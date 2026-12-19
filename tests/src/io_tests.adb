@@ -1,9 +1,12 @@
 with Ada.Environment_Variables;
+with Ada.Streams.Stream_IO;
 with Ada.Strings.Fixed;
 with Ada.Text_IO;
 with GNAT.OS_Lib;
 with Checks; use Checks;
 with Log_Capture;
+with Sparrow.Console;
+with Sparrow.Encoding;
 with Sparrow.Logs;
 with Sparrow.IO; use Sparrow.IO;
 with Sparrow.IO.Addresses;
@@ -225,6 +228,35 @@ begin
       Set_Sink (null);
       Configure;
       Log_Capture.Clear;
+   end;
+
+   --  The console: UTF-8 bytes as they are, in order with Ada.Text_IO's.
+   declare
+      use Ada.Text_IO;
+      Name     : constant String := "obj/console.txt";
+      E_Acute  : constant String := [Character'Val (16#C3#), Character'Val (16#A9#)];
+      Expected : constant String := "caf" & E_Acute & ASCII.LF & "between" & ASCII.LF & "end" & ASCII.LF;
+      Output   : File_Type;
+   begin
+      Create (Output, Out_File, Name);
+      Set_Output (Output);
+      Sparrow.Console.Put ("caf");
+      Sparrow.Console.Put_Line (Sparrow.Encoding.To_UTF8 (E_Acute));
+      Put_Line ("between");
+      Sparrow.Console.Put_Line ("end");
+      Set_Output (Standard_Output);
+      Close (Output);
+      declare
+         use Ada.Streams.Stream_IO;
+         File    : Ada.Streams.Stream_IO.File_Type;
+         Written : String (1 .. Expected'Length);
+      begin
+         Open (File, In_File, Name);
+         Check (Natural (Size (File)) = Expected'Length, "console: size");
+         String'Read (Stream (File), Written);
+         Check (Written = Expected, "console: text as it is");
+         Close (File);
+      end;
    end;
 
    --  Batched output: log_writer's tasks write to standard error, read back here.

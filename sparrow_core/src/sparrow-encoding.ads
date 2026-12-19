@@ -22,6 +22,20 @@ package Sparrow.Encoding with SPARK_Mode is
       with Pre  => Within (Item, Source),
            Post => Slice'Result'Length = Length (Item);
 
+   --  The line of Source that starts at Position, without its line break (LF or CRLF), and Position moved to the
+   --  start of the next one. Start with Position = Source'First; Found is False past the last line. A line break
+   --  at the very end does not begin another line.
+   procedure Next_Line (Source : String; Position : in out Positive; Line : out Span; Found : out Boolean)
+      with Pre  => Position >= Source'First and then Source'Last < Positive'Last,
+           Post => Within (Line, Source)
+                   and then Found = (Position'Old <= Source'Last)
+                   and then (if Found then Position in Position'Old + 1 .. Source'Last + 1
+                             else Position = Position'Old);
+
+   --  Source without the blanks (space, tab, CR, LF) at its ends.
+   function Trimmed (Source : UTF8_String) return UTF8_String
+      with Post => Trimmed'Result'First = 1 and then Trimmed'Result'Length <= Source'Length;
+
    ---------------------------------------------------------------------------------------------------------------
    --  bytes and text
 

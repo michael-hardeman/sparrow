@@ -1,28 +1,19 @@
 --  A client of Valkey (and of Redis, which speaks the same protocol): a cache, counters, short-lived keys, and a
---  place to keep sessions that several servers share (Sparrow.Valkey.Sessions).
---
---     Cache : Valkey.Connection;
---     ...
---     Valkey.Connect (Cache, Valkey.Server_At (Environment ("VALKEY_URL")));
---     Valkey.Set (Cache, "greeting", "hello", Lifetime => 60);
---     ... Valkey.Get (Cache, "greeting") ...
+--  place to keep the sessions and rate limits that several servers share (Sessions, Limits).
 --
 --  A connection belongs to one task and is blocking: give each worker its own (see
 --  Sparrow.Http.Servers.Worker_Hooks), and never use one on a reactor.
 --
 --  The helpers (Get, Set, ...) cover the everyday commands and raise Command_Error when the server refuses one.
 --  Any other command is built with Start and Add, and its reply read with Read_Reply; commands started before a
---  Read_Reply go out together, and their replies come back in order (a pipeline):
---
---     Valkey.Start (Cache, "HINCRBY"); Valkey.Add (Cache, "visits"); Valkey.Add (Cache, Page); Valkey.Add (Cache, 1);
---     Valkey.Read_Reply (Cache, Answer);
---     if Valkey.Kind (Answer) = Valkey.Number then ... Valkey.Number (Answer) ...
+--  Read_Reply go out together, and their replies come back in order (a pipeline).
 --
 --  Connection_Error is raised when there is no answer: the host does not resolve, the connection, TLS or the
 --  password fails, the time runs out or the server sends something that is not the protocol. The connection is
 --  then closed; Connect it again to go on.
 with Sparrow.Buffers;
 with Sparrow.IO;
+with Sparrow.Stores;
 with Sparrow.Tls;
 with Sparrow.Valkey_Protocol;
 private with Ada.Finalization;
@@ -142,6 +133,53 @@ package Sparrow.Valkey is
 
    function Item (This : Connection; Answer : Reply; Index : Positive) return Reply
       with Pre => Kind (Answer) = List and then Index <= Count (Answer);
+
+   ---------------------------------------------------------------------------------------------------------------
+   --  Sessions kept in Valkey, so that every server behind a load balancer sees the same ones, and they outlive
+   --  a restart.
+   --
+   --  Each session is a key ("<prefix>session:<id>") that Valkey expires on its own; each signed-in user has a
+   --  set of their session ids ("<prefix>user:<user>"), so that ending all of a user's sessions is one call.
+   --
+   --  The table holds a few connections, opened as first needed, and lends one to each call; a call that loses
+   --  its connection opens a new one and tries once more. Any task may use the table; every call blocks on the
+   --  network, and raises Connection_Error when Valkey cannot be reached.
+
+   package Sessions is
+
+      --  A table on the server at Url (see Server_At). Prefix starts every key, to keep applications that share
+      --  a server apart; Connections is how many calls can run at once.
+      function Table
+        (Url         : String;
+         Prefix      : String := "sparrow:";
+         Connections : Positive := 8;
+         Trust_File  : String := "") return Stores.Session_Table_Access;
+
+   end Sessions;
+
+   ---------------------------------------------------------------------------------------------------------------
+   --  Rate limits counted in Valkey, so that every server behind a load balancer draws from the same buckets.
+   --
+   --  Each bucket is a small hash ("<prefix>limit:<name>:<key>") that one script reads, refills and takes from,
+   --  atomically and by the server's clock (the callers' own clocks do not matter); it expires once it would be
+   --  full again. Any task may use the store; every Take blocks for one round trip.
+   --
+   --  When Valkey cannot be reached, Take allows (a cache outage should not lock everyone out), and a warning is
+   --  logged, at most every ten seconds.
+
+   package Limits is
+
+      --  Buckets on the server at Url (see Server_At). Name sets them apart from other limits' (give each limit
+      --  its own); Prefix, from other applications'; Connections is how many calls can run at once.
+      function Buckets
+        (Url         : String;
+         Name        : String;
+         Prefix      : String := "sparrow:";
+         Connections : Positive := 4;
+         Trust_File  : String := "") return Stores.Bucket_Store_Access
+        with Pre => Name'Length > 0;
+
+   end Limits;
 
 private
 

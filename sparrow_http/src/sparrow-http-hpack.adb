@@ -141,6 +141,13 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
    ---------------------------------------------------------------------------------------------------------------
    --  the decoder
 
+   --  Where By_Code holds the symbol of Code: one of the Total codes from First_Of_Length, whose symbols start at
+   --  Start. A function of its own so that its arithmetic is proved without the tables in sight.
+   function Position_Of (Code, First_Of_Length : Unsigned_32; Total, Start : Symbol) return Natural is
+     (Start + Natural (Code - First_Of_Length))
+      with Pre  => Code >= First_Of_Length and then Code - First_Of_Length < Unsigned_32 (Total),
+           Post => Position_Of'Result <= 2 * Symbol'Last;
+
    procedure Decode_Huffman (Source : String; Text : in out String; Last : in out Natural; Result : out Outcome) is
       Code   : Unsigned_32 := 0;   --  the bits read since the last symbol
       Length : Natural := 0;       --  how many
@@ -159,7 +166,7 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
             then
                declare
                   Position : constant Natural :=
-                    First_Symbol (Length) + Natural (Code - Unsigned_32 (First_Code (Length)));
+                    Position_Of (Code, Unsigned_32 (First_Code (Length)), Code_Count (Length), First_Symbol (Length));
                begin
                   if Position > Symbol'Last or else By_Code (Position) = End_Of_String then
                      Result := Malformed;   --  RFC 7541 5.2: EOS inside a string is an error

@@ -8,6 +8,10 @@ themselves when they go out of scope, so a handler that raises leaks nothing.
 sparrow_sqlite = "~1.0.0"
 ```
 
+`with Sparrow.Sqlite` gives the whole crate, and its one spec, `src/sparrow-sqlite.ads`, is the whole
+interface: databases and statements, and the packages `Migrations` and `Per_Worker`. The bodies are in
+`src/impl`.
+
 ```ada
 Db   : Sqlite.Database;
 Find : Sqlite.Statement;

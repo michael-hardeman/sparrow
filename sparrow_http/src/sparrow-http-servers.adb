@@ -563,7 +563,7 @@ package body Sparrow.Http.Servers is
       Set_Client (This, Image (Peer));
       if Active_Settings.Behind_Proxy then
          declare
-            Forwarded : constant String := Forwarded_Client (Requests.Header (Request, "X-Forwarded-For"));
+            Forwarded : constant String := Forwarded_Client (Requests.Last_Header (Request, "X-Forwarded-For"));
          begin
             if Forwarded'Length > 0 then
                Set_Client (This, Forwarded);

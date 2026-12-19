@@ -49,47 +49,41 @@ package body Sparrow.Client is
    --  The caller's header lines, each checked and ended by CRLF.
    function Checked_Headers (Headers : String) return String is
       Result : Unbounded_String;
-      Start  : Positive := Headers'First;
+      Next   : Positive := Headers'First;
+      Place  : Encoding.Span;
+      Found  : Boolean;
    begin
-      for Index in Headers'First .. Headers'Last + 1 loop
-         if Index > Headers'Last or else Headers (Index) = ASCII.LF then
+      loop
+         Encoding.Next_Line (Headers, Next, Place, Found);
+         exit when not Found;
+         if Encoding.Length (Place) > 0 then
             declare
-               Last : Natural := Index - 1;
+               Line  : String renames Headers (Place.First .. Place.Last);
+               Colon : Natural := 0;
             begin
-               if Last >= Start and then Headers (Last) = ASCII.CR then
-                  Last := Last - 1;
+               for Position in Line'Range loop
+                  if Line (Position) = ':' then
+                     Colon := Position;
+                     exit;
+                  end if;
+               end loop;
+               if Colon <= Line'First
+                 or else (for some Symbol of Line (Line'First .. Colon - 1) => not Is_Token (Symbol))
+                 or else not Is_Field_Text (Line (Colon + 1 .. Line'Last))
+               then
+                  raise Request_Error with "a malformed header line: " & Line;
                end if;
-               if Last >= Start then
-                  declare
-                     Line  : String renames Headers (Start .. Last);
-                     Colon : Natural := 0;
-                  begin
-                     for Position in Line'Range loop
-                        if Line (Position) = ':' then
-                           Colon := Position;
-                           exit;
-                        end if;
-                     end loop;
-                     if Colon <= Line'First
-                       or else (for some Symbol of Line (Line'First .. Colon - 1) => not Is_Token (Symbol))
-                       or else not Is_Field_Text (Line (Colon + 1 .. Line'Last))
-                     then
-                        raise Request_Error with "a malformed header line: " & Line;
-                     end if;
-                     declare
-                        Name : constant String := Line (Line'First .. Colon - 1);
-                     begin
-                        if Equal_Ignoring_Case (Name, "host") or else Equal_Ignoring_Case (Name, "content-length")
-                          or else Equal_Ignoring_Case (Name, "transfer-encoding")
-                          or else Equal_Ignoring_Case (Name, "connection")
-                        then
-                           raise Request_Error with "the client writes the " & Name & " header itself";
-                        end if;
-                     end;
-                     Append (Result, Line & ASCII.CR & ASCII.LF);
-                  end;
-               end if;
-               Start := Index + 1;
+               declare
+                  Name : constant String := Line (Line'First .. Colon - 1);
+               begin
+                  if Equal_Ignoring_Case (Name, "host") or else Equal_Ignoring_Case (Name, "content-length")
+                    or else Equal_Ignoring_Case (Name, "transfer-encoding")
+                    or else Equal_Ignoring_Case (Name, "connection")
+                  then
+                     raise Request_Error with "the client writes the " & Name & " header itself";
+                  end if;
+               end;
+               Append (Result, Line & ASCII.CR & ASCII.LF);
             end;
          end if;
       end loop;

@@ -139,6 +139,9 @@ procedure Client_Tests is
          Script := Answers;
          Total  := Count;
          Open_Listener (Loopback, Script_Port, Listener, Failure, Share_Port => False);
+         if not Succeeded (Failure) then
+            raise Program_Error with "the scripted server's port:" & Script_Port'Image & ": " & Message (Failure);
+         end if;
       end Start;
       for Turn in 1 .. Total loop
          declare

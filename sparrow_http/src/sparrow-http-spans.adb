@@ -2,7 +2,6 @@ with Ada.Calendar;
 with Ada.Calendar.Formatting;
 with Interfaces; use Interfaces;
 with Sparrow.Crypto;
-with Sparrow.Crypto.Random;
 with Sparrow.Http.Requests;
 
 package body Sparrow.Http.Spans is

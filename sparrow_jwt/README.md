@@ -10,6 +10,9 @@ malformed, makes `Verify` raise.
 sparrow_jwt = "~1.0.0"
 ```
 
+`with Sparrow.Jwt` gives the whole crate, and its one spec, `src/sparrow-jwt.ads`, is the whole interface:
+HS256, and the package `Key_Sets` for public keys. The bodies are in `src/impl`.
+
 ```ada
 Signing : constant Jwt.Key := Jwt.To_Key (Secret);       --  once; Secret: 32 random bytes or more
 ...

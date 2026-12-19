@@ -2,10 +2,8 @@ with Ada.Text_IO; use Ada.Text_IO;
 with Checks; use Checks;
 with Ada.Exceptions;
 with Sparrow.Postgres; use Sparrow.Postgres;
-with Sparrow.Postgres.Migrations;
-with Sparrow.Postgres.Queries;
 with Sparrow.Buffers;
-with Sparrow.Templates.Bindings.Add_Rows;
+with Sparrow.Templates;
 with Sparrow.Times; use Sparrow.Times;
 
 --  Against the server postgres_server.sh starts; skipped when nothing listens on localhost:15432.

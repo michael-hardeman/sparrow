@@ -100,6 +100,7 @@ procedure Fuzz_Http_Request is
                pragma Unreferenced (Number, Is_Json);
             begin
                Unused := Unused + Path (Request)'Length + Sparrow.Http.Requests.Header (Request, "Host")'Length
+                         + Last_Header (Request, "Host")'Length
                          + Query_Value (Request, "q")'Length + Form_Value (Request, "a")'Length
                          + Cookie (Request, "session")'Length + Content (Request)'Length
                          + String (Query_Text (Request, "q", Default => "?"))'Length

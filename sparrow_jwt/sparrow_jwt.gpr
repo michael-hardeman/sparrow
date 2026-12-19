@@ -7,7 +7,7 @@ project Sparrow_Jwt is
    for Library_Name use "Sparrow_Jwt";
    for Library_Version use Project'Library_Name & ".so." & Sparrow_Jwt_Config.Crate_Version;
 
-   for Source_Dirs use ("src/", "config/");
+   for Source_Dirs use ("src/", "src/impl", "config/");
    for Object_Dir use "obj/" & Sparrow_Jwt_Config.Build_Profile;
    for Create_Missing_Dirs use "True";
    for Library_Dir use "lib";

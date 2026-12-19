@@ -9,6 +9,10 @@ pipelining. The value decoders (`Sparrow.Postgres_Wire`) are proved free of run-
 sparrow_postgres = "~1.0.0"
 ```
 
+`with Sparrow.Postgres` gives the whole client, and its spec, `src/sparrow-postgres.ads`, is the whole
+interface: connections and pipelines, and the packages `Queries` and `Migrations`. The bodies are in
+`src/impl`. `Sparrow.Postgres_Wire` is the decoder underneath; applications do not need it.
+
 A program built against an older libpq refuses to start and says what to update.
 
 ## Connecting

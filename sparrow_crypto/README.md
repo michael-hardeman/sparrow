@@ -26,6 +26,9 @@ Keys, digests, signatures and ciphertexts are bytes (`String`), indexed from 1.
 | `.Random` | Random bytes and URL-safe tokens |
 | `Sparrow.Tls` | TLS 1.2 and 1.3 on a connected socket, server or client side |
 
+`with Sparrow.Crypto` gives every package but `Sparrow.Tls`, and its one spec, `src/sparrow-crypto.ads`, is
+their whole interface. The bodies are in `src/impl`.
+
 ## Passwords
 
 ```ada

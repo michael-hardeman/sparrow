@@ -322,4 +322,19 @@ package body Sparrow.Http.Parser with SPARK_Mode is
       return (1, 0);
    end Header_Value;
 
+   function Last_Header_Value (Request : String; Head : Request_Head; Name : String) return Span is begin
+      for Index in reverse 1 .. Head.Header_Total loop
+         declare
+            Item : constant Header := Head.Headers (Index);
+         begin
+            if Length (Item.Name) = Name'Length
+              and then Equal_Ignoring_Case (Slice (Request, Item.Name), Name)
+            then
+               return Item.Value;
+            end if;
+         end;
+      end loop;
+      return (1, 0);
+   end Last_Header_Value;
+
 end Sparrow.Http.Parser;

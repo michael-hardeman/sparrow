@@ -14,15 +14,14 @@
 --  is not an exception but a result that did not succeed. Building a pipeline is total: a statement that cannot
 --  be built (parameters not matching it, or past the buffer's limit) makes the next Flush fail instead.
 --
---  The short way, one statement at a time:
---
---     Bind (Db, Find_User); Add_Parameter (Db, Email); Execute (Db);
---     Fetch (Db, Rows);
---     if Rows.Succeeded and then Rows.Row_Count = 1 then ... Text (Db, Field_At (Db, Rows, 1, 1)) ...
---
---  The fast way: Bind/Execute any number of statements, Sync, Flush once, then Read_Results once per Sync.
+--  The everyday way is Queries: one call per query, rows read by name. Underneath, for throughput: Bind and
+--  Execute any number of statements, Sync, Flush once, then Read_Results once per Sync. Migrations applies a
+--  schema in steps. Queries and Migrations are not SPARK.
+with Ada.Iterator_Interfaces;
+with Ada.Strings.Unbounded;
 with Interfaces; use Interfaces;
 with Sparrow.Buffers; use Sparrow.Buffers;
+with Sparrow.Migrations;
 with Sparrow.Postgres_Wire;
 with Sparrow.Times; use Sparrow.Times;
 private with System;
@@ -62,8 +61,6 @@ is
 
    --  A named prepared statement and the types of its parameters $1 .. $Parameter_Count. Declare statements
    --  as library-level constants and Prepare them on each connection after Connect.
-   --
-   --     Find_User : aliased constant Statement := Define ("find_user", "select id, name from users where email = $1");
    --
    --  Without Parameter_Types the server infers each parameter's type from the SQL, and Prepare asks for them;
    --  give them (or cast in SQL: $1::int8) only where the SQL leaves a type open, as in "select $1".
@@ -216,10 +213,6 @@ is
    function Column_Type (This : Connection; Result : Statement_Result; Column : Positive) return Type_Oid;
 
    --  A field by column name. A misspelt name is a bug: the precondition catches it where assertions are on.
-   --
-   --     for Row in 1 .. Result.Row_Count loop
-   --        Show (Integer_Value (Db, Field_At (Db, Result, Row, "id")), Text (Db, Field_At (Db, Result, Row, "name")));
-   --     end loop;
    function Field_At (This : Connection; Result : Statement_Result; Row : Positive; Column : String) return Field
       with Pre => Column_Of (This, Result, Column) /= 0;
 
@@ -234,6 +227,185 @@ is
    --  A one-dimensional array: its element count and its Index-th element.
    function Element_Count (This : Connection; Item : Field) return Natural;
    function Element (This : Connection; Item : Field; Index : Positive) return Field;
+
+   ---------------------------------------------------------------------------------------------------------------
+   --  One call per query, and rows read by name: the everyday way to use a connection.
+   --
+   --  Integer literals need a type to pick "+": +Long_Long_Integer'(5), or a typed constant.
+
+   package Queries with SPARK_Mode => Off is
+
+      ---------------------------------------------------------------------------------------------------------------
+      --  Parameters
+
+      type Parameter is private;
+      type Parameter_List is array (Positive range <>) of Parameter;
+
+      No_Parameter_Values : constant Parameter_List;
+
+      function "+" (Value : UTF8_String) return Parameter;         --  text, varchar, json
+      function "+" (Value : Long_Long_Integer) return Parameter;   --  int2, int4 or int8, as the statement takes
+      function "+" (Value : Integer) return Parameter;
+      function "+" (Value : Boolean) return Parameter;
+      function "+" (Value : Long_Float) return Parameter;          --  float4 or float8
+      function Bytes (Value : String) return Parameter;            --  bytea
+      function Timestamp (Value : Unix_Microseconds) return Parameter;
+      function Null_Value return Parameter;
+
+      --  Bind Prepared with Parameters, run it and wait for its result: Result.Succeeded tells whether it worked
+      --  (Result.State and Last_Failure say why not). The rows stay readable until the next query on This.
+      --  Raises Connection_Error when the connection fails, or when Parameters do not fit the statement.
+      procedure Query
+        (This : in out Connection; Prepared : Statement; Parameters : Parameter_List; Result : out Statement_Result)
+        with Global            => (In_Out => Sparrow.Postgres.Server),
+             Exceptional_Cases => (Connection_Error => True),
+             Post              => (if not Result.Succeeded then Result.Row_Count = 0
+                                   and then Result.Affected_Rows = 0);
+
+      procedure Query (This : in out Connection; Prepared : Statement; Result : out Statement_Result)
+        with Global            => (In_Out => Sparrow.Postgres.Server),
+             Exceptional_Cases => (Connection_Error => True),
+             Post              => (if not Result.Succeeded then Result.Row_Count = 0
+                                   and then Result.Affected_Rows = 0);
+
+      ---------------------------------------------------------------------------------------------------------------
+      --  Rows
+
+      --  One row of a result. A column is named as the query names it (use AS for expressions) or numbered from
+      --  1; an unknown name raises Constraint_Error. Values are total: a NULL reads as "", 0 or False.
+      type Row is tagged private;
+
+      function Number (This : Row) return Positive;
+
+      function Field (This : Row; Column : String) return Postgres.Field;
+      function Field (This : Row; Column : Positive) return Postgres.Field;
+
+      function Is_Null (This : Row; Column : String) return Boolean
+        with Post => Is_Null'Result = Sparrow.Postgres.Is_Null (Field (This, Column));
+      function Text (This : Row; Column : String) return UTF8_String
+        with Post => (if Is_Null (This, Column) then Text'Result = "");
+      function Bytes (This : Row; Column : String) return String
+        with Post => (if Is_Null (This, Column) then Bytes'Result = "");
+      function Integer_Value (This : Row; Column : String) return Long_Long_Integer
+        with Post => (if Is_Null (This, Column) then Integer_Value'Result = 0);
+      function Boolean_Value (This : Row; Column : String) return Boolean
+        with Post => (if Is_Null (This, Column) then not Boolean_Value'Result);
+      function Float_Value (This : Row; Column : String) return Long_Float
+        with Post => (if Is_Null (This, Column) then Float_Value'Result = 0.0);
+      function Timestamp_Value (This : Row; Column : String) return Unix_Microseconds
+        with Post => (if Is_Null (This, Column) then Timestamp_Value'Result = 0);
+
+      function Is_Null (This : Row; Column : Positive) return Boolean
+        with Post => Is_Null'Result = Sparrow.Postgres.Is_Null (Field (This, Column));
+      function Text (This : Row; Column : Positive) return UTF8_String
+        with Post => (if Is_Null (This, Column) then Text'Result = "");
+      function Bytes (This : Row; Column : Positive) return String
+        with Post => (if Is_Null (This, Column) then Bytes'Result = "");
+      function Integer_Value (This : Row; Column : Positive) return Long_Long_Integer
+        with Post => (if Is_Null (This, Column) then Integer_Value'Result = 0);
+      function Boolean_Value (This : Row; Column : Positive) return Boolean
+        with Post => (if Is_Null (This, Column) then not Boolean_Value'Result);
+      function Float_Value (This : Row; Column : Positive) return Long_Float
+        with Post => (if Is_Null (This, Column) then Float_Value'Result = 0.0);
+      function Timestamp_Value (This : Row; Column : Positive) return Unix_Microseconds
+        with Post => (if Is_Null (This, Column) then Timestamp_Value'Result = 0);
+
+      function Has_Element (Position : Row) return Boolean;
+      package Row_Iterators is new Ada.Iterator_Interfaces (Row, Has_Element);
+
+      --  The rows of Result, in order, for "for Row in Rows (Db, Result) loop". This must outlive the loop.
+      function Rows (This : Connection; Result : Statement_Result) return Row_Iterators.Forward_Iterator'Class;
+
+      ---------------------------------------------------------------------------------------------------------------
+      --  Rows read one at a time: what Sparrow.Templates.Bindings.Add_Rows takes.
+
+      type Result_Reader (<>) is limited private;
+
+      function Column_Count (From : Result_Reader) return Natural;
+      --  Whether From is on a row (false before the first and past the last).
+      function On_Row (From : Result_Reader) return Boolean;
+
+      --  Before the first row of Result. This must outlive the reader.
+      function Reader (This : Connection; Result : Statement_Result) return Result_Reader
+        with Post => not On_Row (Reader'Result) and then Column_Count (Reader'Result) = Result.Column_Count;
+
+      function Next_Row (From : in out Result_Reader) return Boolean
+        with Post => (if Next_Row'Result then On_Row (From));
+
+      function Is_Null (From : Result_Reader; Column : Positive) return Boolean
+        with Post => (if not On_Row (From) then Is_Null'Result);
+
+      --  Any type, as text.
+      function Text (From : Result_Reader; Column : Positive) return UTF8_String
+        with Post => (if not On_Row (From) then Text'Result = "");
+
+      function Column_Name (From : Result_Reader; Column : Positive) return String;
+
+   private
+
+      type Parameter_Kind is (Text_Kind, Integer_Kind, Boolean_Kind, Float_Kind, Bytes_Kind, Timestamp_Kind,
+                              Null_Kind);
+
+      type Parameter is record
+         Kind    : Parameter_Kind := Null_Kind;
+         Content : Ada.Strings.Unbounded.Unbounded_String;   --  of text and bytes
+         Whole   : Long_Long_Integer := 0;                    --  of integers and timestamps
+         Flag    : Boolean := False;
+         Real    : Long_Float := 0.0;
+      end record;
+
+      No_Parameter_Values : constant Parameter_List (1 .. 0) := [others => <>];
+
+      type Connection_View is access constant Connection;
+
+      type Row is tagged record
+         Db       : Connection_View;
+         Result   : Statement_Result;
+         Position : Natural := 0;
+      end record;
+
+      type Result_Reader is limited record
+         Db       : Connection_View;
+         Result   : Statement_Result;
+         Position : Natural := 0;   --  the current row; 0 before the first
+      end record;
+
+   end Queries;
+
+   ---------------------------------------------------------------------------------------------------------------
+   --  Applies Sparrow.Migrations steps to a Postgres database, recording each version in a schema_migrations
+   --  table. Apply them before Prepare: the statements may need the new schema.
+   --
+   --  Apply runs every pending step in one transaction holding an advisory lock, so servers starting together
+   --  apply each step once and a failing step leaves the database as it was (Postgres DDL is transactional).
+   --  A step's SQL may hold several statements but not its own BEGIN or COMMIT, nor CREATE INDEX CONCURRENTLY.
+   --  A database already past the last step (a newer program has run) is left alone.
+
+   package Migrations with SPARK_Mode => Off is
+
+      Migration_Error : exception;
+
+      subtype Migration_Step is Sparrow.Migrations.Migration_Step;
+      subtype Step_List is Sparrow.Migrations.Step_List;
+
+      No_Steps : Step_List renames Sparrow.Migrations.No_Steps;
+
+      function Step (Version : Positive; Sql : String) return Migration_Step renames Sparrow.Migrations.Step;
+
+      --  Bring This up to the last step. Raises Program_Error when versions do not increase, Migration_Error
+      --  naming the step when one fails (nothing of the run is then kept), and Connection_Error when the
+      --  connection does.
+      procedure Apply (This : in out Connection; Steps : Step_List)
+        with Global            => (In_Out => Sparrow.Postgres.Server),
+             Exceptional_Cases => (Program_Error => True, Migration_Error => True, Connection_Error => True),
+             Post              => Is_Connected (This);
+
+      --  The last version applied; 0 for a database never migrated.
+      function Version (This : in out Connection) return Natural
+        with Global => (In_Out => Sparrow.Postgres.Server),
+             Post   => Is_Connected (This);
+
+   end Migrations;
 
 private
 

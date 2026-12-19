@@ -31,6 +31,9 @@ package body Sparrow.Http.Requests with SPARK_Mode is
    function Header (This : Request; Name : String) return String is
      (if Loaded (This) then Slice (Bytes (This), Parser.Header_Value (Bytes (This), This.Head, Name)) else "");
 
+   function Last_Header (This : Request; Name : String) return String is
+     (if Loaded (This) then Slice (Bytes (This), Parser.Last_Header_Value (Bytes (This), This.Head, Name)) else "");
+
    function Has_Header (This : Request; Name : String) return Boolean is
      (Loaded (This)
       and then (for some Index in 1 .. This.Head.Header_Total =>

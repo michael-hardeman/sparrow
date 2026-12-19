@@ -10,6 +10,10 @@ not depend on `sparrow_http`: a worker that only uses Valkey as a cache or queue
 sparrow_valkey = "~1.0.0"
 ```
 
+`with Sparrow.Valkey` gives the whole crate, and its one spec, `src/sparrow-valkey.ads`, is the whole
+interface: the client, and the packages `Sessions` and `Limits`. The bodies are in `src/impl`. The reply reader,
+`Sparrow.Valkey_Protocol`, is a package of its own.
+
 ## Sessions in Valkey
 
 One line moves a table store's sessions there:

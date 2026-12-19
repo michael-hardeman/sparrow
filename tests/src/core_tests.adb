@@ -52,6 +52,42 @@ begin
    Parse_Decimal ("007", Value, Valid);
    Check (Valid and then Value = 7, "parse leading zeros");
 
+   --  lines and trimming
+   declare
+      --  The lines of Source, each followed by '|'.
+      function Lines (Source : String) return String is
+         Result   : Buffer;
+         Position : Positive := Source'First;
+         Line     : Span;
+         Found    : Boolean;
+      begin
+         loop
+            Next_Line (Source, Position, Line, Found);
+            exit when not Found;
+            Append (Result, Slice (Source, Line) & "|");
+         end loop;
+         return Text : constant String := Content (Result) do
+            Free (Result);
+         end return;
+      end Lines;
+
+      LF   : constant Character := ASCII.LF;
+      CR   : constant Character := ASCII.CR;
+      Text : constant String := "skipped" & LF & "one" & LF & "two";
+   begin
+      Equal (Lines (""), "", "no lines");
+      Equal (Lines ("one"), "one|", "a line without a break");
+      Equal (Lines ("one" & LF), "one|", "a last break begins no line");
+      Equal (Lines ("one" & LF & LF & "two" & LF & LF), "one||two||", "empty lines");
+      Equal (Lines ("one" & CR & LF & CR & LF & "two" & CR), "one||two" & CR & "|", "CRLF; a lone CR is text");
+      Equal (Lines ([1 => LF]), "|", "only a break");
+      Equal (Lines (Text (9 .. Text'Last)), "one|two|", "lines of a slice");
+   end;
+   Equal (String (Trimmed ("  a b" & ASCII.HT & ASCII.CR & ASCII.LF)), "a b", "trimmed");
+   Equal (String (Trimmed (" é ")), "é", "trimmed, not ASCII");
+   Equal (String (Trimmed (" " & ASCII.LF)), "", "only blanks");
+   Equal (String (Trimmed ("")), "", "trimmed nothing");
+
    --  UTF-8
    Check (Valid_Utf8 (""), "utf8 empty");
    Check (Valid_Utf8 ("héllo €𝄞"), "utf8 valid");

@@ -49,9 +49,19 @@ for crate in crates:
             name = match.group(1).lower()
             owner.setdefault(name, crate)
             spec_of.setdefault(name, spec)
-            body = spec.with_suffix(".adb")
-            if body.is_file():
+            for body in sources(crate, spec.with_suffix(".adb").name):
                 body_of.setdefault(name, body)
+
+# Packages nested in a library unit's spec whose bodies are subunits of it: their spec is in the parent's file.
+SUBUNIT = re.compile(r"^\s*separate\s*\(\s*([A-Za-z0-9_.]+)\s*\)\s*package\s+body\s+(\w+)",
+                     re.IGNORECASE | re.MULTILINE)
+for crate in crates:
+    for source in sources(crate, "*.adb"):
+        match = SUBUNIT.search("\n".join(code_of(l) for l in source.read_text(encoding="latin-1").splitlines()))
+        if match and match.group(1).lower() in spec_of:
+            name = f"{match.group(1)}.{match.group(2)}".lower()
+            spec_of.setdefault(name, spec_of[match.group(1).lower()])
+            body_of.setdefault(name, source)
 
 
 def owner_of(unit: str) -> str | None:
@@ -110,11 +120,12 @@ for crate in crates:
             fail(f"{crate}/{crate}.gpr", f"links -l{library}, a forbidden library")
 
 # --- 0004: proved units ------------------------------------------------------------------------------------
-def package_aspects(path: pathlib.Path, body: bool) -> str:
-    """The text from a package's declaration to its 'is': where its SPARK_Mode is given."""
+def package_aspects(path: pathlib.Path, unit: str, body: bool) -> str:
+    """The text from the declaration of unit in path to its 'is': where its SPARK_Mode is given."""
     text = "\n".join(code_of(l) for l in path.read_text(encoding="latin-1").splitlines())
     keyword = r"package\s+body" if body else r"package"
-    match = re.search(rf"\b{keyword}\s+[A-Za-z0-9_.]+(.*?)\bis\b", text, re.IGNORECASE | re.DOTALL)
+    names = rf"(?:{re.escape(unit)}|{re.escape(unit.rsplit('.', 1)[-1])})"
+    match = re.search(rf"\b{keyword}\s+{names}(?![\w.])(.*?)\bis\b", text, re.IGNORECASE | re.DOTALL)
     return match.group(1) if match else ""
 
 
@@ -124,7 +135,7 @@ for unit in RULES["proved"]["units"]:
         fail("design/rules.toml", f"[proved] names {unit}, which does not exist")
         continue
     for path, body in [(spec_of[key], False)] + ([(body_of[key], True)] if key in body_of else []):
-        aspects = package_aspects(path, body)
+        aspects = package_aspects(path, unit, body)
         if not re.search(r"SPARK_Mode", aspects) or re.search(r"SPARK_Mode\s*=>\s*Off", aspects):
             fail(relative(path), f"{unit} must be SPARK (decision 0004), and its {'body' if body else 'spec'} is not")
 

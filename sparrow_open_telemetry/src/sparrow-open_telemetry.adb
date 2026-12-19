@@ -8,7 +8,7 @@ with Sparrow.Encoding;
 with Sparrow.Http.Log;
 with Sparrow.Http.Spans; use Sparrow.Http.Spans;
 with Sparrow.IO.Process;
-with Sparrow.Json.Builders; use Sparrow.Json.Builders;
+with Sparrow.Json; use Sparrow.Json.Builders;
 with Sparrow.Logs;
 with Sparrow.Metrics;
 

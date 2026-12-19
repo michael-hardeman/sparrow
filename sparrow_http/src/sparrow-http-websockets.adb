@@ -1,6 +1,6 @@
 with Ada.Strings.Fixed;
 with Sparrow.Base64;
-with Sparrow.Crypto.Hashes;
+with Sparrow.Crypto;
 with Sparrow.Encoding;
 with Sparrow.Http.Delivery;
 with Sparrow.Http.Requests;

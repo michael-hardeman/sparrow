@@ -75,4 +75,9 @@ package Sparrow.Http.Parser with SPARK_Mode is
       with Pre  => Head.Outcome = Complete and then Consistent (Head, Request),
            Post => Within (Header_Value'Result, Request);
 
+   --  The value of the last header called Name.
+   function Last_Header_Value (Request : String; Head : Request_Head; Name : String) return Span
+      with Pre  => Head.Outcome = Complete and then Consistent (Head, Request),
+           Post => Within (Last_Header_Value'Result, Request);
+
 end Sparrow.Http.Parser;

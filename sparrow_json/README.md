@@ -8,6 +8,10 @@ run-time errors (SPARK silver): no input makes them raise, read out of bounds or
 sparrow_json = "~1.0.0"
 ```
 
+`with Sparrow.Json` gives the whole crate, and its one spec, `src/sparrow-json.ads`, is the whole
+interface: the reader, and the packages `Iteration`, `Writers` and `Builders`. The bodies are in
+`src/impl`.
+
 ## Reading
 
 A `Document` is a flat table of nodes. Its size is fixed by its discriminants, so it can be reused from one

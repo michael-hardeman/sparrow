@@ -15,7 +15,7 @@ sparrow_core = "~1.0.0"
 |---|---|
 | `Sparrow` | `UTF8_String`, a type of its own, distinct from `String` (bytes) |
 | `Sparrow.Buffers` | `Buffer`: a growable byte buffer that every crate reads into and writes into |
-| `Sparrow.Encoding` | Checked bytes ↔ `UTF8_String` conversions, spans, decimal numbers, case-insensitive comparison, percent-decoding, query values |
+| `Sparrow.Encoding` | Checked bytes ↔ `UTF8_String` conversions, trimming, spans, line by line reading (`Next_Line`), decimal numbers, case-insensitive comparison, percent-decoding, query values |
 | `Sparrow.Times` | Unix seconds and microseconds, RFC 3339 and HTTP dates |
 | `Sparrow.Base64` | RFC 4648, standard (padded) and URL-safe (unpadded) |
 | `Sparrow.Migrations` | Schema migration steps (version and SQL), applied by `sparrow_sqlite` and `sparrow_postgres` |

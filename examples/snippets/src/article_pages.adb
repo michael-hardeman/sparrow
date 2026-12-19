@@ -1,8 +1,8 @@
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
 with Sparrow.Http.Responses;
-with Sparrow.Templates; use Sparrow.Templates;
-with Sparrow.Templates.Bindings; use Sparrow.Templates.Bindings;
+with Sparrow.IO.Process;
+with Sparrow.Templates; use Sparrow.Templates; use Sparrow.Templates.Bindings;
 
 package body Article_Pages is
 
@@ -12,9 +12,12 @@ package body Article_Pages is
       Loaded, Failed : Natural;
    begin
       --  Every *.mustache file, named by its file name.
-      Load_Directory (Views, "templates", Loaded, Failed);
+      --  RELOAD_TEMPLATES=on reads them again for every page.
+      Load_Directory
+        (Views, "templates", Loaded, Failed,
+         Reload => IO.Process.Environment ("RELOAD_TEMPLATES") = "on");
       if Failed > 0 then
-         raise Program_Error with "a template does not parse";
+         raise Program_Error with Failures (Views);
       end if;
    end Load_Views;
 

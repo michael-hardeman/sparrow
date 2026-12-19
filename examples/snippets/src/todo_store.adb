@@ -1,10 +1,8 @@
 with Sparrow.Http; use Sparrow.Http;
 with Sparrow.Http.Requests; use Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
-with Sparrow.Json.Builders;
+with Sparrow.Json;
 with Sparrow.Sqlite; use Sparrow.Sqlite;
-with Sparrow.Sqlite.Migrations;
-with Sparrow.Sqlite.Per_Worker;
 
 package body Todo_Store is
 

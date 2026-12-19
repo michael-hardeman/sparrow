@@ -1,5 +1,5 @@
 with Ada.Unchecked_Deallocation;
-with Sparrow.Crypto.Random;
+with Sparrow.Crypto;
 
 package body Sparrow.Http.Compression.Pool is
 

@@ -1619,6 +1619,15 @@ procedure Http_Tests is
          end;
       end loop;
       declare
+         Answer : constant String :=
+           Exchange (Web, Get ("/hello", "X-Forwarded-For: 198.51.100.1" & CRLF
+                                         & "X-Forwarded-For: 203.0.113.6" & CRLF));
+         Id     : constant String := Header_Of (Answer, "X-Request-Id");
+      begin
+         Check (Log_Capture.Find ("request_id=" & Id, "client=203.0.113.6") /= "",
+                "a proxy's own X-Forwarded-For line wins over the client's");
+      end;
+      declare
          Answer : constant String := Exchange (Web, Get ("/hello", "X-Request-Id: bad id" & CRLF));
       begin
          Check (Header_Of (Answer, "X-Request-Id")'Length = 32, "a malformed request id is replaced");

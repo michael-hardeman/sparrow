@@ -7,8 +7,7 @@ with Sparrow.Http.Multipart;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Http.Streams;
-with Sparrow.Json; use Sparrow.Json;
-with Sparrow.Json.Builders; use Sparrow.Json.Builders;
+with Sparrow.Json; use Sparrow.Json; use Sparrow.Json.Builders;
 with Sparrow.Logs;
 with Sparrow.S3;
 

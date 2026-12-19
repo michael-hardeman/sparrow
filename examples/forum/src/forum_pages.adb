@@ -1,9 +1,7 @@
 with Ada.Characters.Latin_1;
 with Ada.Directories;
-with Ada.Strings.Fixed;
 with Forum_BBCode;
-with Sparrow.Crypto.Passwords;
-with Sparrow.Crypto.Random;
+with Sparrow.Crypto;
 with Sparrow.Encoding;
 with Sparrow.Http.Event_Streams;
 with Sparrow.Http.Log;
@@ -14,12 +12,8 @@ with Sparrow.Http.Streams;
 with Sparrow.IO.Process;
 with Sparrow.Logs;
 with Sparrow.Sqlite; use Sparrow.Sqlite;
-with Sparrow.Sqlite.Migrations;
-with Sparrow.Sqlite.Per_Worker;
-with Sparrow.Templates;
-with Sparrow.Templates.Bindings; use Sparrow.Templates.Bindings;
-with Sparrow.Templates.Bindings.Add_Rows;
-with Sparrow.Valkey.Sessions;
+with Sparrow.Templates; use Sparrow.Templates.Bindings;
+with Sparrow.Valkey;
 
 package body Forum_Pages is
 
@@ -119,7 +113,7 @@ package body Forum_Pages is
    begin
       Sparrow.Templates.Load_Directory (Views, Directory, Loaded, Failed);
       if Failed > 0 or else Loaded = 0 then
-         raise Program_Error with "templates in " & Directory & ": " & Failed'Image & " did not compile";
+         raise Program_Error with "templates in " & Directory & ": " & Sparrow.Templates.Failures (Views);
       end if;
    end Load_Views;
 
@@ -153,9 +147,6 @@ package body Forum_Pages is
       Sparrow.Encoding.Parse_Decimal (String (Get (Session, "user_id")), Value, Valid);
       return (if Valid then Value else 0);
    end User_Id;
-
-   function Trimmed (Text : UTF8_String) return UTF8_String is
-     (UTF8_String (Ada.Strings.Fixed.Trim (String (Text), Ada.Strings.Both)));
 
    --  The number in the query's Name, or 0.
    function Query_Number (Request : Http_Request; Name : String) return Long_Long_Integer is
@@ -453,8 +444,8 @@ package body Forum_Pages is
       Session : Sessions.Session := Visitors.Load (Request);
       Board   : constant Long_Long_Integer := Requests.Integer_Parameter (Request, "id");
       Here    : constant String := "/boards/" & Image (Board);
-      Title   : constant UTF8_String := Trimmed (Requests.Form_Text (Request, "title"));
-      Text_Of : constant UTF8_String := Trimmed (Requests.Form_Text (Request, "body"));
+      Title   : constant UTF8_String := Sparrow.Encoding.Trimmed (Requests.Form_Text (Request, "title"));
+      Text_Of : constant UTF8_String := Sparrow.Encoding.Trimmed (Requests.Form_Text (Request, "body"));
       Db      : Database renames Worker_Database (Request);
       Insert  : Statement;
       Id      : Long_Long_Integer;
@@ -495,7 +486,7 @@ package body Forum_Pages is
    procedure Reply (Request : Http_Request; Response : in out Http_Response) is
       Session : Sessions.Session := Visitors.Load (Request);
       Id      : constant Long_Long_Integer := Requests.Integer_Parameter (Request, "id");
-      Text_Of : constant UTF8_String := Trimmed (Requests.Form_Text (Request, "body"));
+      Text_Of : constant UTF8_String := Sparrow.Encoding.Trimmed (Requests.Form_Text (Request, "body"));
       Db      : Database renames Worker_Database (Request);
       Insert  : Statement;
       Touch   : Statement;
@@ -588,7 +579,7 @@ package body Forum_Pages is
 
    procedure Register (Request : Http_Request; Response : in out Http_Response) is
       Session  : Sessions.Session := Visitors.Load (Request);
-      Name     : constant UTF8_String := Trimmed (Requests.Form_Text (Request, "name"));
+      Name     : constant UTF8_String := Sparrow.Encoding.Trimmed (Requests.Form_Text (Request, "name"));
       Password : constant String := Requests.Form_Value (Request, "password");
       Db       : Database renames Worker_Database (Request);
       Insert   : Statement;
@@ -633,7 +624,7 @@ package body Forum_Pages is
       end if;
       Prepare (Worker_Database (Request), Find,
                "SELECT id, name, password FROM users WHERE name = ?1");
-      Bind (Find, 1, Trimmed (Requests.Form_Text (Request, "name")));
+      Bind (Find, 1, Sparrow.Encoding.Trimmed (Requests.Form_Text (Request, "name")));
       if Password'Length <= 200 and then Next_Row (Find) then
          if Sparrow.Crypto.Passwords.Verify (Password, String (Text (Find, "password"))) then
             Log_In (Session, Integer_Value (Find, "id"), Text (Find, "name"));

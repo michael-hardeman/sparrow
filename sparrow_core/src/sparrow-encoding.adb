@@ -9,6 +9,58 @@ package body Sparrow.Encoding with SPARK_Mode is
    function Slice (Source : String; Item : Span) return String is
      (if Length (Item) = 0 then "" else Source (Item.First .. Item.Last));
 
+   ---------------
+   -- Next_Line --
+   ---------------
+
+   procedure Next_Line (Source : String; Position : in out Positive; Line : out Span; Found : out Boolean) is
+      First : constant Positive := Position;
+      Stop  : Positive := Position;   --  the line feed, or one past the end
+   begin
+      Line  := Empty;
+      Found := Position <= Source'Last;
+      if not Found then
+         return;
+      end if;
+
+      while Stop <= Source'Last and then Source (Stop) /= ASCII.LF loop
+         pragma Loop_Invariant (Stop in First .. Source'Last);
+         pragma Loop_Variant (Increases => Stop);
+         Stop := Stop + 1;
+      end loop;
+
+      Line     := (First => First, Last => Stop - 1);
+      Position := Natural'Min (Stop, Source'Last) + 1;
+      if Stop in First + 1 .. Source'Last and then Source (Stop - 1) = ASCII.CR then
+         Line.Last := Stop - 2;
+      end if;
+   end Next_Line;
+
+   -------------
+   -- Trimmed --
+   -------------
+
+   function Trimmed (Source : UTF8_String) return UTF8_String is
+
+      function Is_Blank (Symbol : Character) return Boolean is (Symbol in ' ' | ASCII.HT | ASCII.CR | ASCII.LF);
+
+   begin
+      for First in Source'Range loop
+         if not Is_Blank (Source (First)) then
+            for Last in reverse First .. Source'Last loop
+               if not Is_Blank (Source (Last)) then
+                  declare
+                     Result : constant UTF8_String (1 .. Last - First + 1) := Source (First .. Last);
+                  begin
+                     return Result;
+                  end;
+               end if;
+            end loop;
+         end if;
+      end loop;
+      return "";
+   end Trimmed;
+
    ----------------
    -- Valid_Utf8 --
    ----------------

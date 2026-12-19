@@ -9,6 +9,9 @@ without your server in the middle.
 sparrow_s3 = "~1.0.0"
 ```
 
+`with Sparrow.S3` gives the whole crate, and its one spec, `src/sparrow-s3.ads`, is the whole interface:
+buckets, and the package `Signatures`. The bodies are in `src/impl`.
+
 ```ada
 Uploads : constant S3.Bucket := S3.Bucket_From_Environment ("uploads");
 ...

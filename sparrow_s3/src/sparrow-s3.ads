@@ -1,14 +1,10 @@
 --  Objects in Amazon S3 and the stores that speak its protocol (MinIO, Cloudflare R2, Backblaze B2, Garage,
 --  Ceph): put, get, delete, and presigned URLs that let a browser upload or download directly.
 --
---     Uploads : constant S3.Bucket := S3.Bucket_From_Environment ("uploads");
---     ...
---     S3.Put (Uploads, "avatars/" & User & ".png", Image, Media_Type => "image/png");
---     Response.Redirect (S3.Presigned_Get (Uploads, "avatars/" & User & ".png", Lifetime => 300));
---
---  Requests are signed with AWS Signature Version 4 (Sparrow.S3.Signatures) and made with sparrow_client, so
---  every call blocks: run handlers that use a bucket on workers.
+--  Requests are signed with AWS Signature Version 4 (Signatures) and made with Sparrow.Client, so every call
+--  blocks: run handlers that use a bucket on workers.
 with Sparrow.Client;
+with Sparrow.Times;
 private with Ada.Strings.Unbounded;
 
 package Sparrow.S3 is
@@ -68,6 +64,50 @@ package Sparrow.S3 is
    function Presigned_Put
      (Where : Bucket; Key : String; Media_Type : String := ""; Lifetime : Positive := 900) return String
       with Pre => Key'Length in 1 .. 1024 and then Lifetime <= 604_800;
+
+   ---------------------------------------------------------------------------------------------------------------
+   --  AWS Signature Version 4, the signing of S3 requests (and of any other AWS API). Public for other AWS
+   --  services and for checking against AWS's published examples.
+   --
+   --  Paths and query strings are given encoded (Uri_Encode); headers as "name:value" lines separated by LF, in any
+   --  order and case.
+
+   package Signatures is
+
+      --  RFC 3986 percent-encoding as AWS wants it: every byte but A-Z a-z 0-9 - . _ ~ (and '/' when Keep_Slash).
+      function Uri_Encode (Text : String; Keep_Slash : Boolean := False) return String;
+
+      --  20130524T000000Z
+      function Amz_Date (Time : Times.Unix_Seconds) return String
+         with Post => Amz_Date'Result'Length = 16;
+
+      --  The hex SHA-256 of Content, for the x-amz-content-sha256 header.
+      function Payload_Hash (Content : String) return String;
+
+      --  "host;range;x-amz-date": the names of Headers, lower case, sorted.
+      function Signed_Headers (Headers : String) return String;
+
+      function Canonical_Request
+        (Method       : String;
+         Path         : String;    --  encoded, from '/'
+         Query        : String;    --  encoded name=value pairs joined by '&', in any order; "" for none
+         Headers      : String;
+         Payload_Hash : String) return String;
+
+      --  The hex signature of Canonical (a canonical request) at Stamp (Amz_Date) for Region and Service.
+      function Signature
+        (Secret_Key : String;
+         Region     : String;
+         Service    : String;
+         Stamp      : String;
+         Canonical  : String) return String
+         with Pre => Stamp'Length = 16;
+
+      --  "20130524/us-east-1/s3/aws4_request"
+      function Scope (Stamp : String; Region : String; Service : String) return String
+         with Pre => Stamp'Length = 16;
+
+   end Signatures;
 
 private
 

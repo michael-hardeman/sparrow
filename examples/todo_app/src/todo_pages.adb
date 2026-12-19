@@ -1,13 +1,9 @@
-with Ada.Strings.Fixed;
+with Sparrow.Encoding;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.IO.Process;
 with Sparrow.Sqlite; use Sparrow.Sqlite;
-with Sparrow.Sqlite.Migrations;
-with Sparrow.Sqlite.Per_Worker;
-with Sparrow.Templates;
-with Sparrow.Templates.Bindings; use Sparrow.Templates.Bindings;
-with Sparrow.Templates.Bindings.Add_Rows;
+with Sparrow.Templates; use Sparrow.Templates.Bindings;
 
 package body Todo_Pages is
 
@@ -42,7 +38,7 @@ package body Todo_Pages is
    begin
       Sparrow.Templates.Load_Directory (Views, Directory, Loaded, Failed);
       if Failed > 0 or else Loaded = 0 then
-         raise Program_Error with "templates in " & Directory & ": " & Failed'Image & " did not compile";
+         raise Program_Error with "templates in " & Directory & ": " & Sparrow.Templates.Failures (Views);
       end if;
    end Load_Views;
 
@@ -147,8 +143,7 @@ package body Todo_Pages is
       renames Send_List;
 
    procedure Add (Request : Http_Request; Response : in out Http_Response) is
-      Title  : constant UTF8_String :=
-        UTF8_String (Ada.Strings.Fixed.Trim (String (Requests.Form_Text (Request, "title")), Ada.Strings.Both));
+      Title  : constant UTF8_String := Sparrow.Encoding.Trimmed (Requests.Form_Text (Request, "title"));
       Insert : Statement;
    begin
       if not From_Our_Page (Request, Response) then

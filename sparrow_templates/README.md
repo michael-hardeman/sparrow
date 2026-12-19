@@ -8,6 +8,9 @@ response's content).
 sparrow_templates = "~1.0.0"
 ```
 
+`with Sparrow.Templates` gives the whole crate, and its one spec, `src/sparrow-templates.ads`, is the whole
+interface: templates, and the packages `Bindings` and `Json_Data`. The bodies are in `src/impl`.
+
 | Syntax | Meaning |
 |---|---|
 | `{{name}}` | the value, HTML-escaped |
@@ -40,6 +43,13 @@ begin
    Templates.Render (Views, "articles", Data, Response.Content, Found);
 end;
 ```
+
+When some files do not load, `Failures (Views)` has a line for each:
+`templates/articles.mustache: line 3: a section that is never closed`.
+
+**While developing**, pass `Reload => True` to `Load_Directory`: every `Render` reads the directory again, so
+an edited template shows without a restart, and one that does not compile shows its failure in place of the
+page. Leave it off in production: it reads every file for every page.
 
 ## Data sources
 

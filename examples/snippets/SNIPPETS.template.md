@@ -125,6 +125,9 @@ Needs `sparrow_templates`. Mustache: `{{name}}` escaped, `{{{name}}}` raw, `{{#l
 `Sparrow.Templates.Bindings.Add_Rows` turns an SQLite statement's rows into a list in one call, and
 `Sparrow.Templates.Json_Data` renders straight from a JSON document.
 
+While developing, run with `RELOAD_TEMPLATES=on`: an edited template shows on the next page load, and one that
+does not compile shows its file, line and reason in place of the page.
+
 ## Server-Sent Events
 
 Needs `sparrow_http`. One response that stays open; the server pushes events to it from any task.

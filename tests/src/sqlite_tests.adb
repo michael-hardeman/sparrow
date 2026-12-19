@@ -4,9 +4,8 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Checks; use Checks;
 with Sparrow.Sqlite; use Sparrow.Sqlite;
-with Sparrow.Sqlite.Migrations;
 with Sparrow.Buffers;
-with Sparrow.Templates.Bindings.Add_Rows;
+with Sparrow.Templates;
 with Sparrow.Encoding;
 
 procedure Sqlite_Tests is

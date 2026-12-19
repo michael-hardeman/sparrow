@@ -2,11 +2,8 @@ with Checks; use Checks;
 with Sparrow.Json; use Sparrow.Json;
 with Jwt_Vectors;
 with Sparrow.Base64;
-with Sparrow.Crypto.Macs;
-with Sparrow.Crypto.Public_Keys; use Sparrow.Crypto.Public_Keys;
-with Sparrow.Crypto;
-with Sparrow.Jwt; use Sparrow.Jwt;
-with Sparrow.Jwt.Key_Sets; use Sparrow.Jwt.Key_Sets;
+with Sparrow.Crypto; use Sparrow.Crypto.Public_Keys;
+with Sparrow.Jwt; use Sparrow.Jwt; use Sparrow.Jwt.Key_Sets;
 with Sparrow.Times; use Sparrow.Times;
 
 procedure Jwt_Tests is

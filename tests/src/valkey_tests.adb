@@ -11,8 +11,6 @@ with Sparrow.IO.Process;
 with Sparrow.Times;
 with Sparrow.Valkey; use Sparrow.Valkey;
 with Sparrow.Http.Limits;
-with Sparrow.Valkey.Limits;
-with Sparrow.Valkey.Sessions;
 with Sparrow.Valkey_Protocol; use Sparrow.Valkey_Protocol;
 
 --  The protocol on its own, then against the server valkey_server.sh starts (skipped when nothing listens on

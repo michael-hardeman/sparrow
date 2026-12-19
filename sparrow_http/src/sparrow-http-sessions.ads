@@ -30,7 +30,7 @@ private with Ada.Containers.Indefinite_Hashed_Maps;
 private with Ada.Containers.Indefinite_Ordered_Maps;
 private with Ada.Strings.Hash;
 private with Sparrow.Buffers;
-private with Sparrow.Crypto.Ciphers;
+private with Sparrow.Crypto;
 
 package Sparrow.Http.Sessions is
 

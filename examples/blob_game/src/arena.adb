@@ -4,7 +4,7 @@ with Ada.Real_Time; use Ada.Real_Time;
 with Ada.Strings.Fixed;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Http.Streams;
-with Sparrow.Json.Builders; use Sparrow.Json.Builders;
+with Sparrow.Json; use Sparrow.Json.Builders;
 
 package body Arena is
 

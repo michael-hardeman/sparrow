@@ -12,7 +12,7 @@
 --  (http://localhost:4318 for a local collector), traces go to it.
 with Bookmark_Api;
 with Example_Tls;
-with Sparrow.Crypto.Random;
+with Sparrow.Crypto;
 with Sparrow.Http; use Sparrow.Http;
 with Sparrow.Http.Health;
 with Sparrow.Http.Routers; use Sparrow.Http.Routers;

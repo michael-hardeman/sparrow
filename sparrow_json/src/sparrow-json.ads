@@ -1,13 +1,18 @@
---  A small JSON reader. A document is a flat table of nodes linked to their first child and next sibling,
---  with storage bounded by its discriminants: parsing never allocates, and a document is reused from one
---  request to the next. Strings are decoded (escapes resolved) into the document's own text area.
+--  Reading and writing JSON. One "with Sparrow.Json" gives all of it: the reader here, and the packages
+--  Iteration (loops over a document), Writers (writing into a Buffer, proved) and Builders (the same, bound
+--  to its buffer).
 --
---  SPARK: no input makes the parser or the accessors raise, read outside the source or the document, or loop
---  forever. Input that is not valid JSON, is not valid UTF-8, nests past Max_Depth or does not fit the
---  document is refused. The source is bytes; what comes out of a parsed document is text (UTF8_String),
---  because the parser checked it.
+--  A document is a flat table of nodes linked to their first child and next sibling, with storage bounded by
+--  its discriminants: parsing never allocates, and a document can be parsed into again. Strings are decoded
+--  (escapes resolved) into the document's own text area.
 --
---  Writing JSON is Sparrow.Json.Writers.
+--  SPARK, except Iteration and Builders: no input makes the parser or the accessors raise, read outside the
+--  source or the document, or loop forever. Input that is not valid JSON, is not valid UTF-8, nests past
+--  Max_Depth or does not fit the document is refused. The source is bytes; what comes out of a parsed document
+--  is text (UTF8_String), because the parser checked it.
+with Ada.Iterator_Interfaces;
+with Sparrow.Buffers; use Sparrow.Buffers;
+
 package Sparrow.Json with SPARK_Mode is
 
    type Kind is (Null_Kind, True_Kind, False_Kind, Number_Kind, String_Kind, Array_Kind, Object_Kind);
@@ -75,9 +80,6 @@ package Sparrow.Json with SPARK_Mode is
    --  Paths. A path names a node below From: member names separated by '.', where a decimal step picks an
    --  array element by position from 0 ("items.0.title"). "" is From itself. A member whose name holds a '.'
    --  is reached with Member instead.
-   --
-   --     Title : constant UTF8_String := Json.Text (Doc, "title");
-   --     Count : constant Long_Long_Integer := Json.Integer_Value (Doc, "page.count", Default => 1);
 
    --  The node at Path; No_Node when a step is missing.
    function Find (This : Document; Path : UTF8_String; From : Node_Count := Root) return Node_Count;
@@ -107,15 +109,7 @@ package Sparrow.Json with SPARK_Mode is
    function Length (This : Document; Path : UTF8_String := ""; From : Node_Count := Root) return Natural;
 
    ---------------------------------------------------------------------------------------------------------------
-   --  Checking a request body in one call:
-   --
-   --     Problem : constant UTF8_String :=
-   --       Json.Problem (Doc, [Json.Required ("title", Json.Text_Shape, Shortest => 1, Longest => 200),
-   --                           Json.Optional ("tags", Json.Array_Shape, Longest => 10)]);
-   --     if Problem /= "" then
-   --        Responses.Send (Response, Unprocessable_Content, Problem);   --  "title: required"
-   --        return;
-   --     end if;
+   --  Checking a document against a list of rules in one call.
 
    type Shape is (Text_Shape, Number_Shape, Integer_Shape, Boolean_Shape, Array_Shape, Object_Shape, Any_Shape);
 
@@ -150,6 +144,155 @@ package Sparrow.Json with SPARK_Mode is
    --  "title: required", "count: must be an integer", "title: must have 1 to 200 bytes",
    --  "count: must be from 1 to 100".
    function Problem (This : Document; Rules : Rule_List; From : Node_Count := Root) return UTF8_String;
+
+   ---------------------------------------------------------------------------------------------------------------
+   --  Loops over the elements of an array or the members of an object. The loop variable is the child's node,
+   --  to pass to the path accessors as From. Not SPARK (Ada iterators are not); in SPARK code, walk with
+   --  First_Child and Next_Sibling.
+
+   package Iteration with SPARK_Mode => Off is
+
+      function Has_Element (Position : Node_Count) return Boolean is (Position /= No_Node);
+
+      package Node_Iterators is new Ada.Iterator_Interfaces (Node_Count, Has_Element);
+
+      --  The elements of the array at Path below From; none when it is missing or not an array. This must
+      --  outlive the loop.
+      function Elements
+        (This : Document; Path : UTF8_String := ""; From : Node_Count := Root)
+         return Node_Iterators.Forward_Iterator'Class;
+
+      --  The members of the object at Path below From, in source order; none when it is missing or not an object.
+      function Members
+        (This : Document; Path : UTF8_String := ""; From : Node_Count := Root)
+         return Node_Iterators.Forward_Iterator'Class;
+
+   end Iteration;
+
+   ---------------------------------------------------------------------------------------------------------------
+   --  Writing JSON straight into a Buffer, with no tree in between. The Writer only remembers where commas and
+   --  colons go; the output is the Buffer the caller passes.
+   --
+   --  Total: a call that does not fit the structure (a Key outside an object, nesting past Max_Depth, an End
+   --  without its Begin) writes nothing and clears Well_Formed. Strings are escaped.
+
+   package Writers with SPARK_Mode is
+
+      type Writer is private;
+
+      --  Whether every call so far fitted the structure. Check it (and the buffer's Overflowed) once, at the end.
+      function Well_Formed (This : Writer) return Boolean;
+
+      --  Whether every value begun has been ended.
+      function Complete (This : Writer) return Boolean;
+
+      procedure Begin_Object (This : in out Writer; Into : in out Buffer)
+         with Pre => Valid (Into), Post => Valid (Into);
+      procedure End_Object (This : in out Writer; Into : in out Buffer)
+         with Pre => Valid (Into), Post => Valid (Into);
+      procedure Begin_Array (This : in out Writer; Into : in out Buffer)
+         with Pre => Valid (Into), Post => Valid (Into);
+      procedure End_Array (This : in out Writer; Into : in out Buffer)
+         with Pre => Valid (Into), Post => Valid (Into);
+
+      --  A member name; the member's value comes next.
+      procedure Key (This : in out Writer; Into : in out Buffer; Name : UTF8_String)
+         with Pre => Valid (Into), Post => Valid (Into);
+
+      procedure Value (This : in out Writer; Into : in out Buffer; Text : UTF8_String)
+         with Pre => Valid (Into), Post => Valid (Into);
+      procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Long_Integer)
+         with Pre => Valid (Into), Post => Valid (Into);
+      procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Float)   --  null when not finite
+         with Pre => Valid (Into), Post => Valid (Into);
+      procedure Value (This : in out Writer; Into : in out Buffer; Flag : Boolean)
+         with Pre => Valid (Into), Post => Valid (Into);
+      procedure Null_Value (This : in out Writer; Into : in out Buffer)
+         with Pre => Valid (Into), Post => Valid (Into);
+
+      --  Fragment is written as it is: a value rendered elsewhere (a cached fragment, a Postgres json column).
+      procedure Raw_Value (This : in out Writer; Into : in out Buffer; Fragment : UTF8_String)
+         with Pre => Valid (Into), Post => Valid (Into);
+
+      --  Key then Value.
+      procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Text : UTF8_String)
+         with Pre => Valid (Into), Post => Valid (Into);
+      procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Number : Long_Long_Integer)
+         with Pre => Valid (Into), Post => Valid (Into);
+      procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Flag : Boolean)
+         with Pre => Valid (Into), Post => Valid (Into);
+
+      --  A string literal on its own, quotes included, for code that builds JSON by hand.
+      procedure Append_String (To : in out Buffer; Text : UTF8_String)
+         with Pre  => Valid (To) and then Text'Length <= 2 ** 26 and then Text'Last < Integer'Last,
+              Post => Valid (To) and then To.Length >= To.Length'Old
+                      and then To.Length <= To.Length'Old + 6 * Text'Length + 2;   --  every byte escaped
+
+   private
+
+      type Depth is range 0 .. Max_Depth;
+
+      type Level is record
+         In_Object : Boolean := False;
+         Has_Items : Boolean := False;   --  the next item needs a comma first
+         After_Key : Boolean := False;   --  a Key was written and its value is due
+      end record;
+
+      type Level_Stack is array (Depth range 1 .. Depth'Last) of Level;
+
+      type Writer is record
+         Levels  : Level_Stack;
+         Current : Depth := 0;
+         Done    : Boolean := False;     --  the top-level value is finished
+         Sound   : Boolean := True;
+      end record;
+
+      function Well_Formed (This : Writer) return Boolean is (This.Sound);
+      function Complete (This : Writer) return Boolean is (This.Done and then This.Current = 0);
+
+   end Writers;
+
+   ---------------------------------------------------------------------------------------------------------------
+   --  A Writer bound to the buffer it writes into, so calls name only what they write. The rules are those of
+   --  Writers. Not SPARK.
+
+   package Builders with SPARK_Mode => Off is
+
+      type Builder (Into : not null access Buffer) is tagged limited private;
+
+      function Well_Formed (This : Builder) return Boolean;
+      function Complete (This : Builder) return Boolean;   --  one whole value written
+
+      procedure Begin_Object (This : in out Builder);
+      procedure End_Object (This : in out Builder);
+      procedure Begin_Array (This : in out Builder);
+      procedure End_Array (This : in out Builder);
+
+      procedure Key (This : in out Builder; Name : UTF8_String);
+
+      procedure Value (This : in out Builder; Text : UTF8_String);
+      procedure Value (This : in out Builder; Number : Long_Long_Integer);
+      procedure Value (This : in out Builder; Number : Long_Float);   --  null when not finite
+      procedure Value (This : in out Builder; Flag : Boolean);
+      procedure Null_Value (This : in out Builder);
+
+      --  Already-encoded JSON, written as it is (for example a stored document).
+      procedure Raw_Value (This : in out Builder; Fragment : UTF8_String);
+
+      --  Key then Value, inside an object.
+      procedure Member (This : in out Builder; Name : UTF8_String; Text : UTF8_String);
+      procedure Member (This : in out Builder; Name : UTF8_String; Number : Long_Long_Integer);
+      procedure Member (This : in out Builder; Name : UTF8_String; Number : Long_Float);
+      procedure Member (This : in out Builder; Name : UTF8_String; Flag : Boolean);
+      procedure Null_Member (This : in out Builder; Name : UTF8_String);
+
+   private
+
+      type Builder (Into : not null access Buffer) is tagged limited record
+         State : Writers.Writer;
+      end record;
+
+   end Builders;
 
 private
 

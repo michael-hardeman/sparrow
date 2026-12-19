@@ -2,7 +2,7 @@ with Ada.Directories;
 with Ada.Streams.Stream_IO;
 with Ada.Unchecked_Deallocation;
 with Sparrow.Buffers;
-with Sparrow.Crypto.Random;
+with Sparrow.Crypto;
 with Sparrow.Encoding;
 with Sparrow.Http.Bodies;
 with Sparrow.Http.Multipart_Scanning;

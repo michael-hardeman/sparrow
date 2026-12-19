@@ -1,5 +1,4 @@
-with Sparrow.Crypto.Passwords; use Sparrow.Crypto;
-with Sparrow.Crypto.Random;
+with Sparrow.Crypto; use Sparrow.Crypto;
 
 package body Password_Hashes is
 

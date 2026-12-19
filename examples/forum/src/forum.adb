@@ -17,7 +17,7 @@ with Sparrow.Http.Routers; use Sparrow.Http.Routers;
 with Sparrow.Http.Servers;
 with Sparrow.Http.Static;
 with Sparrow.IO.Process;
-with Sparrow.Valkey.Limits;
+with Sparrow.Valkey;
 
 procedure Forum is
    Routes   : Router (Capacity => 16);

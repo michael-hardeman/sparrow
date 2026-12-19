@@ -3,13 +3,8 @@
 with Ada.Text_IO; use Ada.Text_IO;
 with Checks; use Checks;
 with Sparrow.Crypto; use Sparrow.Crypto;
-with Sparrow.Crypto.Ciphers; use Sparrow.Crypto.Ciphers;
-with Sparrow.Crypto.Hashes; use Sparrow.Crypto.Hashes;
-with Sparrow.Crypto.Key_Derivation; use Sparrow.Crypto.Key_Derivation;
-with Sparrow.Crypto.Macs; use Sparrow.Crypto.Macs;
-with Sparrow.Crypto.Passwords;
-with Sparrow.Crypto.Random;
-with Sparrow.Crypto.Signatures; use Sparrow.Crypto.Signatures;
+use Sparrow.Crypto.Ciphers; use Sparrow.Crypto.Hashes; use Sparrow.Crypto.Key_Derivation;
+use Sparrow.Crypto.Macs; use Sparrow.Crypto.Signatures;
 
 procedure Crypto_Tests is
 

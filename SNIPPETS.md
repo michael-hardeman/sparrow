@@ -112,7 +112,6 @@ with Sparrow.Http; use Sparrow.Http;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Json; use Sparrow.Json;
-with Sparrow.Json.Builders;
 
 package body Bookmarks is
 
@@ -234,8 +233,7 @@ package Password_Hashes is
 end Password_Hashes;
 
 --  password_hashes.adb
-with Sparrow.Crypto.Passwords; use Sparrow.Crypto;
-with Sparrow.Crypto.Random;
+with Sparrow.Crypto; use Sparrow.Crypto;
 
 package body Password_Hashes is
 
@@ -452,10 +450,8 @@ end Todo_Store;
 with Sparrow.Http; use Sparrow.Http;
 with Sparrow.Http.Requests; use Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
-with Sparrow.Json.Builders;
+with Sparrow.Json;
 with Sparrow.Sqlite; use Sparrow.Sqlite;
-with Sparrow.Sqlite.Migrations;
-with Sparrow.Sqlite.Per_Worker;
 
 package body Todo_Store is
 
@@ -533,13 +529,13 @@ package User_Queries is
 end User_Queries;
 
 --  user_queries.adb
-with Ada.Text_IO;
 with Sparrow; use Sparrow;
+with Sparrow.Console;
 with Sparrow.Migrations;
-with Sparrow.Postgres.Migrations;
-with Sparrow.Postgres.Queries; use Sparrow.Postgres.Queries;
 
 package body User_Queries is
+
+   use Sparrow.Postgres.Queries;
 
    Steps : constant Sparrow.Migrations.Step_List :=
      [Sparrow.Migrations.Step
@@ -563,8 +559,7 @@ package body User_Queries is
    begin
       Query (Db, Find_User, [+UTF8_String (Email)], Result);
       for Row in Rows (Db, Result) loop
-         Ada.Text_IO.Put_Line
-           (Row.Integer_Value ("id")'Image & " " & String (Row.Text ("name")));
+         Console.Put_Line (Row.Text ("id") & " " & Row.Text ("name"));
       end loop;
    end Print_User;
 
@@ -597,8 +592,8 @@ end Article_Pages;
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
 with Sparrow.Http.Responses;
-with Sparrow.Templates; use Sparrow.Templates;
-with Sparrow.Templates.Bindings; use Sparrow.Templates.Bindings;
+with Sparrow.IO.Process;
+with Sparrow.Templates; use Sparrow.Templates; use Sparrow.Templates.Bindings;
 
 package body Article_Pages is
 
@@ -608,9 +603,12 @@ package body Article_Pages is
       Loaded, Failed : Natural;
    begin
       --  Every *.mustache file, named by its file name.
-      Load_Directory (Views, "templates", Loaded, Failed);
+      --  RELOAD_TEMPLATES=on reads them again for every page.
+      Load_Directory
+        (Views, "templates", Loaded, Failed,
+         Reload => IO.Process.Environment ("RELOAD_TEMPLATES") = "on");
       if Failed > 0 then
-         raise Program_Error with "a template does not parse";
+         raise Program_Error with Failures (Views);
       end if;
    end Load_Views;
 
@@ -644,6 +642,9 @@ end Article_Pages;
 
 `Sparrow.Templates.Bindings.Add_Rows` turns an SQLite statement's rows into a list in one call, and
 `Sparrow.Templates.Json_Data` renders straight from a JSON document.
+
+While developing, run with `RELOAD_TEMPLATES=on`: an edited template shows on the next page load, and one that
+does not compile shows its file, line and reason in place of the page.
 
 ## Server-Sent Events
 
@@ -1036,8 +1037,7 @@ Needs `sparrow_valkey`. Speaks to Valkey or Redis; no C library.
 with Sparrow.Http.Limits;
 with Sparrow.Http.Sessions;
 with Sparrow.IO.Process;
-with Sparrow.Valkey.Limits;
-with Sparrow.Valkey.Sessions;
+with Sparrow.Valkey;
 
 package Shared_State is
 

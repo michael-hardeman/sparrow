@@ -18,8 +18,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 top="$here/../.."
 
-(cd "$here/.." && alr -n exec -- gprbuild -q -P snippets/snippets.gpr 2>&1 | grep -v '^warn: Generating' || true;
- exit "${PIPESTATUS[0]}") || {
+output="$(cd "$here/.." && alr -n exec -- gprbuild -q -P snippets/snippets.gpr 2>&1)" || {
+  printf '%s\n' "$output" >&2
   echo "generate.sh: the code does not compile; nothing written" >&2
   exit 1
 }
