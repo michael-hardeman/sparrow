@@ -10,6 +10,7 @@ package body Sparrow.Crypto with SPARK_Mode is
    --  Key_Derivation calls OpenSSL as it is elaborated.
    package Version_Check is
    end Version_Check;
+   pragma Unreferenced (Version_Check);
 
    package body Version_Check with SPARK_Mode => Off is
 
