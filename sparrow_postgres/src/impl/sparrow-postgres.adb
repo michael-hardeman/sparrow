@@ -1,6 +1,3 @@
---  Over libpq in pipeline mode. Parameters are encoded here (binary, at the widths the statements declare) into
---  a command stream, which Flush hands to libpq; results are copied field by field into one buffer and read
---  back through Sparrow.Postgres_Wire.
 with Ada.Unchecked_Conversion;
 with Ada.Unchecked_Deallocation;
 with GNAT.OS_Lib;
@@ -20,16 +17,12 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
 
    Max_Fields : constant := 2 ** 26;
 
-   --  Postgres counts timestamps in microseconds from 2000-01-01T00:00:00Z.
    Postgres_Epoch : constant := 946_684_800_000_000;
 
    Execute_Command : constant Character := 'E';
    Sync_Command    : constant Character := 'S';
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  libpq
-
-   subtype Handle is System.Address;   --  PGconn, PGresult
+   subtype Handle is System.Address;
 
    type Address_Array is array (Positive range <>) of aliased System.Address with Convention => C;
    type Int_Array is array (Positive range <>) of aliased int with Convention => C;
@@ -95,15 +88,11 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
    PG_DIAG_MESSAGE        : constant := Character'Pos ('M');
    Binary_Format          : constant := 1;
 
-   --  A C string as Ada text; "" for null.
    function To_Ada (Item : chars_ptr) return String is (if Item = Null_Ptr then "" else Value (Item));
 
-   --  At most 512 bytes of Text, from its end: libpq reports each host it tried in turn, so the reason that
-   --  decided comes last.
    function Clip (Text : String) return String is
      (if Text'Length <= 512 then Text else "..." & Text (Text'Last - 508 .. Text'Last));
 
-   --  libpq's message without its trailing line break.
    function Trimmed (Text : String) return String is
       Last : Natural := Text'Last;
    begin
@@ -120,24 +109,18 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       This.Reason_Length             := Kept'Length;
    end Remember;
 
-   --  Record why, then raise Connection_Error.
    procedure Fail (This : in out Connection; Message : String) with No_Return is
    begin
       Remember (This, Message);
       raise Connection_Error with Clip (Trimmed (Message));
    end Fail;
 
-   --  Fail with libpq's own account of what went wrong.
    procedure Fail_From_Library (This : in out Connection; What : String) with No_Return is begin
       Fail (This, What & ": " & Trimmed (To_Ada (PQerrorMessage (This.Handle))));
    end Fail_From_Library;
 
    function Has_Nul (Text : String) return Boolean is (for some Symbol of Text => Symbol = ASCII.NUL);
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  connecting
-
-   --  PQconninfoOption
    type Option is record
       Keyword, Environment_Name, Compiled_Default, Value, Label, Display : chars_ptr;
       Display_Size                                                      : int;
@@ -151,8 +134,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       with Import, Convention => C, External_Name => "PQconninfoFree";
    procedure PQfreemem (Item : chars_ptr) with Import, Convention => C, External_Name => "PQfreemem";
 
-   --  Whether Url (NUL-terminated) asks for verify-full and names no roots: then the system's are meant. (libpq
-   --  would look in ~/.postgresql, and accepts sslrootcert=system only with verify-full.)
    function Wants_System_Roots (Url : String) return Boolean is
       Error   : aliased chars_ptr := Null_Ptr;
       Options : constant Option_Array_Access := PQconninfoParse (Url'Address, Error'Access);
@@ -164,7 +145,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
          PQfreemem (Error);
       end if;
       if Options = null then
-         return False;   --  Connect reports why
+         return False;
       end if;
       while Options (Index).Keyword /= Null_Ptr loop
          declare
@@ -182,7 +163,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
 
    procedure Connect (This : in out Connection; Url : String) is
       Url_Text : aliased constant String := Url & ASCII.NUL;
-      --  In order: defaults the URL may override, the URL, then what it may not.
       Name     : aliased constant String := "application_name" & ASCII.NUL;
       Name_Of  : aliased constant String := "sparrow" & ASCII.NUL;
       Auth     : aliased constant String := "require_auth" & ASCII.NUL;
@@ -201,7 +181,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       if Has_Nul (Url) then
          Fail (This, "the connection URL holds a NUL");
       end if;
-      if Wants_System_Roots (Url_Text) then   --  after the URL: it named none
+      if Wants_System_Roots (Url_Text) then
          Keywords (5) := Roots'Address;
          Values (5)   := Roots_Of'Address;
       end if;
@@ -243,7 +223,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       end if;
    end Require_Connection;
 
-   --  The row count of a command ("5" for INSERT 0 5); 0 when it has none.
    function Affected (Result : Handle) return Natural is
       Text  : constant String := To_Ada (PQcmdTuples (Result));
       Value : Long_Long_Integer;
@@ -255,7 +234,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
               else Natural (Value));
    end Affected;
 
-   --  What a finished result says, rows aside; the server's message is remembered when it failed.
    procedure Describe (This : in out Connection; Result : Handle; Into : in out Statement_Result) is
       Status : constant int := PQresultStatus (Result);
    begin
@@ -276,7 +254,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       end if;
    end Describe;
 
-   --  Run one blocking libpq call's result: Fail when there is none (the connection broke).
    procedure Check_Prepared (This : in out Connection; Result : Handle; Name : String) is
       Outcome : Statement_Result;
    begin
@@ -307,8 +284,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
                       Query.Name);
 
       if Query.Parameter_Count = 0 then
-         --  Learn the types the server inferred, kept as: the name, a NUL, the count (2 bytes), each type
-         --  (4 bytes).
          declare
             Answer : constant Handle := PQdescribePrepared (This.Handle, Name'Address);
             Count  : Natural;
@@ -335,7 +310,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       end if;
    end Prepare;
 
-   --  The parameter types Prepare learnt for the statement called Name; empty when there are none.
    function Described_Types (This : Connection; Name : String) return Type_Oid_Array is
       Data     : constant String := Content (This.Described);
       Position : Positive := 1;
@@ -390,7 +364,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       if Has_Nul (Sql) then
          Fail (This, "the script holds a NUL");
       end if;
-      Answer := PQexec (This.Handle, Text'Address);   --  the last statement's result
+      Answer := PQexec (This.Handle, Text'Address);
       if Answer = System.Null_Address then
          Fail_From_Library (This, "run script");
       end if;
@@ -404,16 +378,13 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       PQclear (Answer);
    end Run_Script;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  pipelines: building the command stream
-
    procedure Unsendable (This : in out Connection) is begin
       This.Outgoing.Overflowed := True;
    end Unsendable;
 
    procedure Bind (This : in out Connection; Query : Statement) is begin
       if This.Parameters_Missing /= 0 or else This.Elements_Missing /= 0 or else Has_Nul (Query.Name) then
-         Unsendable (This);   --  the previous statement is missing parameters, or this name cannot be sent
+         Unsendable (This);
       end if;
 
       declare
@@ -435,12 +406,10 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       end;
    end Bind;
 
-   --  The declared type of the parameter about to be added; 0 when there is none left.
    function Next_Type (This : Connection) return Type_Oid is
      (if This.Parameters_Missing = 0 or else This.Parameters_Missing > This.Bound_Count then 0
       else This.Bound_Types (This.Bound_Count - This.Parameters_Missing + 1));
 
-   --  One parameter more; more than the statement takes makes the pipeline unsendable.
    procedure Added (This : in out Connection) is begin
       if This.Parameters_Missing = 0 or else This.Elements_Missing /= 0 then
          Unsendable (This);
@@ -449,7 +418,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       end if;
    end Added;
 
-   --  An integer in the width of Kind: int2, int4, or int8 for anything else.
    procedure Append_Integer_Value (This : in out Connection; Kind : Type_Oid; Value : Long_Long_Integer) is begin
       case Kind is
          when Int2_Oid =>
@@ -525,7 +493,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
    end Add_Timestamp;
 
    procedure Add_Null (This : in out Connection) is begin
-      Append_Big_Endian (This.Outgoing, Unsigned_32'(16#FFFF_FFFF#));   --  length -1: NULL
+      Append_Big_Endian (This.Outgoing, Unsigned_32'(16#FFFF_FFFF#));
       Added (This);
    end Add_Null;
 
@@ -536,13 +504,13 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       This.Array_Start      := This.Outgoing.Length + 1;
       This.Element_Type     := Element_Type;
       This.Elements_Missing := Count;
-      Append_Big_Endian (This.Outgoing, Unsigned_32'(0));   --  the length, set by End_Array
-      Append_Big_Endian (This.Outgoing, Unsigned_32'(if Count = 0 then 0 else 1));   --  dimensions
-      Append_Big_Endian (This.Outgoing, Unsigned_32'(0));   --  no NULL elements
+      Append_Big_Endian (This.Outgoing, Unsigned_32'(0));
+      Append_Big_Endian (This.Outgoing, Unsigned_32'(if Count = 0 then 0 else 1));
+      Append_Big_Endian (This.Outgoing, Unsigned_32'(0));
       Append_Big_Endian (This.Outgoing, Unsigned_32 (Element_Type));
       if Count > 0 then
          Append_Big_Endian (This.Outgoing, Unsigned_32 (Count));
-         Append_Big_Endian (This.Outgoing, Unsigned_32'(1));   --  lower bound
+         Append_Big_Endian (This.Outgoing, Unsigned_32'(1));
       end if;
    end Begin_Array;
 
@@ -596,10 +564,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       This.Elements_Missing    := 0;
    end Discard_Unsent;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  pipelines: sending
-
-   --  Hand the Execute command at Next of Stream to libpq, and move Next past it. False when it is malformed.
    procedure Send_Execute (This : in out Connection; Stream : String; Next : in out Positive; Sent : out Boolean) is
       Name_First : constant Positive := Next;
       Count      : Natural;
@@ -626,7 +590,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
                Length : constant Unsigned_32 := Postgres_Wire.Word (Stream, Next);
             begin
                Next := Next + 4;
-               if Length /= 16#FFFF_FFFF# then   --  otherwise NULL: a null pointer
+               if Length /= 16#FFFF_FFFF# then
                   if Length > Unsigned_32 (Stream'Last - Next + 1) then
                      return;
                   end if;
@@ -689,10 +653,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       end if;
    end Flush;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  pipelines: receiving
-
-   --  Append Item to the field table, growing it; Added is False when the table is full.
    procedure Add_Field (Fields : in out Field_Array_Access; Count : in out Natural; Item : Field; Added : out Boolean)
    is begin
       Added := False;
@@ -716,13 +676,11 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       Added          := True;
    end Add_Field;
 
-   --  Every row of Source into the field table, its bytes into Incoming.
    procedure Take_Rows (This : in out Connection; Source : Handle; Result : in out Statement_Result) is
       Rows    : constant int := PQntuples (Source);
       Columns : constant int := PQnfields (Source);
       Added   : Boolean;
    begin
-      --  The column names first, as fields, so that columns can be found by name.
       Result.First_Name := This.Field_Count + 1;
       for Column in 0 .. Columns - 1 loop
          declare
@@ -739,7 +697,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
             end if;
          end;
       end loop;
-      for Column in 0 .. Columns - 1 loop   --  then their types, 4 bytes each
+      for Column in 0 .. Columns - 1 loop
          declare
             Start : constant Positive := This.Incoming.Length + 1;
          begin
@@ -782,8 +740,8 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
    end Take_Rows;
 
    procedure Read_Results (This : in out Connection; Results : out Result_Array; Keep_Earlier : Boolean := False) is
-      Done   : Natural := 0;        --  statements whose results are complete
-      Seen   : Boolean := False;    --  whether the current statement has given a result yet
+      Done   : Natural := 0;
+      Seen   : Boolean := False;
       Answer : Handle;
    begin
       Results := [others => <>];
@@ -796,7 +754,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       loop
          Answer := PQgetResult (This.Handle);
          if Answer = System.Null_Address then
-            --  the end of one statement's results; two in a row means nothing is coming
             if not Seen then
                Fail_From_Library (This, "no results pending (Flush a group closed by Sync first)");
             end if;
@@ -821,8 +778,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
          end if;
       end loop;
 
-      --  Back to ordinary mode when nothing else is pending, so Prepare and Run_Script work; it stays in
-      --  pipeline mode (and this does nothing) while later groups are unread.
       if PQexitPipelineMode (This.Handle) /= 1 then
          null;
       end if;
@@ -860,9 +815,6 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
    end Try_Read_Results;
 
    function Last_Failure (This : Connection) return String is (This.Reason (1 .. This.Reason_Length));
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  values
 
    function Data (This : Connection) return String is
      (if This.Incoming.Data = null then "" else This.Incoming.Data (1 .. This.Incoming.Length));
@@ -926,12 +878,11 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       if This.Fields = null or else Row > Result.Row_Count or else Column > Result.Column_Count
         or else Index > Long_Long_Integer (This.Field_Count)
       then
-         return Field (Postgres_Wire.Null_Field);   --  outside the result: reads as NULL
+         return Field (Postgres_Wire.Null_Field);
       end if;
       return This.Fields (Positive (Index));
    end Field_At;
 
-   --  The session's client_encoding is UTF8 (set at Connect), so the server sends text as UTF-8.
    function Text (This : Connection; Item : Field) return UTF8_String is
      (UTF8_String (Postgres_Wire.Text (Data (This), Wire (Item))));
 
@@ -953,7 +904,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
          return 0;
       end if;
       return Unix_Microseconds (if Value > Long_Long_Integer'Last - Postgres_Epoch then Long_Long_Integer'Last
-                                else Value + Postgres_Epoch);   --  'infinity' is int8'Last
+                                else Value + Postgres_Epoch);
    end Timestamp_Value;
 
    function Element_Count (This : Connection; Item : Field) return Natural is
@@ -962,11 +913,8 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
    function Element (This : Connection; Item : Field; Index : Positive) return Field is
      (Field (Postgres_Wire.Element (Data (This), Wire (Item), Index)));
 
-   --  libpq 16 is the oldest with require_auth (and 14 the oldest with pipeline mode): refuse to start on an
-   --  older one, before any connection is attempted, rather than fail on every Connect.
    Minimum_Libpq : constant := 16_00_00;
 
-   --  180006 as "18.6"
    function Version_Image (Version : int) return String is
      (Encoding.Decimal_Image (Long_Long_Integer (Version / 10_000)) & "."
       & Encoding.Decimal_Image (Long_Long_Integer (Version mod 10_000)));

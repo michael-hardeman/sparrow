@@ -1,7 +1,3 @@
---  Valkey's replies (RESP2), as a server or anyone in its place might send them.
---
---  Properties: a complete reply is waited for when any byte of it is missing, and reads, element by element,
---  to exactly its own length; nothing raises (contracts are checked: -gnata).
 with Fuzz_Driver; use Fuzz_Driver;
 with Sparrow.Valkey_Protocol; use Sparrow.Valkey_Protocol;
 

@@ -11,7 +11,7 @@ package body Writers with SPARK_Mode is
    -------------------
 
    procedure Append_String (To : in out Buffer; Text : UTF8_String) is
-      Start : Integer := Text'First;   --  of the run of characters that need no escape
+      Start : Integer := Text'First;
 
       procedure Flush (Before : Integer)
          with Pre  => Valid (To) and then Text'Length <= 2 ** 26 and then Start >= Text'First
@@ -24,7 +24,7 @@ package body Writers with SPARK_Mode is
          end if;
       end Flush;
    begin
-      if Text'Length = 0 then   --  (its bounds may be anything, such as 5 .. 2)
+      if Text'Length = 0 then
          Append (To, '"');
          Append (To, '"');
          return;
@@ -65,8 +65,6 @@ package body Writers with SPARK_Mode is
    -- Begin_Value --
    -----------------
 
-   --  What comes before any value: nothing after a key or at the top, a comma between the items of an array.
-   --  Fits is False where a value cannot go: after the top-level value is done, or in an object without a key.
    procedure Begin_Value (This : in out Writer; Into : in out Buffer; Fits : out Boolean)
       with Pre => Valid (Into), Post => Valid (Into) and then This.Current = This.Current'Old
    is begin
@@ -77,7 +75,7 @@ package body Writers with SPARK_Mode is
          Fits := True;
       else
          declare
-            Top : constant Depth := This.Current;   --  (SPARK: no renaming at a variable index)
+            Top : constant Depth := This.Current;
          begin
             if This.Levels (Top).In_Object then
                if This.Levels (Top).After_Key then
@@ -101,7 +99,6 @@ package body Writers with SPARK_Mode is
    -- End_Value --
    ---------------
 
-   --  A value at the top level is the whole document.
    procedure End_Value (This : in out Writer) is begin
       if This.Current = 0 then
          This.Done := True;
@@ -176,7 +173,7 @@ package body Writers with SPARK_Mode is
         or else This.Current = 0
         or else not This.Levels (This.Current).In_Object
         or else This.Levels (This.Current).After_Key
-        or else Name'Length > 2 ** 26 or else Name'Last = Integer'Last   --  past what a document sensibly holds
+        or else Name'Length > 2 ** 26 or else Name'Last = Integer'Last
       then
          This.Sound := False;
          return;
@@ -200,7 +197,7 @@ package body Writers with SPARK_Mode is
    begin
       Begin_Value (This, Into, Fits);
       if Fits and then (Text'Length > 2 ** 26 or else Text'Last = Integer'Last) then
-         This.Sound := False;   --  past what a document here can sensibly hold
+         This.Sound := False;
       elsif Fits then
          Append_String (Into, Text);
          End_Value (This);
@@ -217,16 +214,12 @@ package body Writers with SPARK_Mode is
       end if;
    end Value;
 
-   --  The shortest of 15, 16 or 17 significant digits that reads back as Number, in JSON's number syntax.
-   --  Outside SPARK: text conversions of a floating-point type.
    function Float_Image (Number : Long_Float) return String
       with Post => Float_Image'Result'Length <= 64;
 
    function Float_Image (Number : Long_Float) return String with SPARK_Mode => Off is
       package Float_Text is new Ada.Text_IO.Float_IO (Long_Float);
 
-      --  "  -d.dddE+nn" the way JavaScript writes numbers: plain decimals for exponents from -6 to 20,
-      --  otherwise d.ddde[-]nn; no trailing zeros.
       function As_Json (Image : String) return String is
          E        : Natural := Image'First;
          First    : Natural := Image'First;
@@ -248,8 +241,8 @@ package body Writers with SPARK_Mode is
 
          declare
             Sign   : constant String := (if Image (First) = '-' then "-" else "");
-            Start  : constant Natural := First + Sign'Length;                   --  the digit before the point
-            Rest   : constant String := Image (Start + 2 .. Stop);              --  the digits after it
+            Start  : constant Natural := First + Sign'Length;
+            Rest   : constant String := Image (Start + 2 .. Stop);
             Figures : constant String := Image (Start) & Rest;
          begin
             if Exponent in 0 .. 20 then
@@ -283,7 +276,7 @@ package body Writers with SPARK_Mode is
          end;
       end loop;
 
-      return "0";   --  not reached
+      return "0";
    end Float_Image;
 
    function Is_Finite (Number : Long_Float) return Boolean;

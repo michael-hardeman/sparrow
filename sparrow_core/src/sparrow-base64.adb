@@ -13,8 +13,8 @@ package body Sparrow.Base64 with SPARK_Mode is
 
    function Encode (Data : String; Using : Alphabet := Standard) return String is
       Table  : Character_Table renames Characters (Using);
-      Groups : constant Natural := Data'Length / 3;    --  whole three-byte groups
-      Rest   : constant Natural := Data'Length mod 3;  --  bytes after them
+      Groups : constant Natural := Data'Length / 3;
+      Rest   : constant Natural := Data'Length mod 3;
       Result : String (1 .. (Data'Length + 2) / 3 * 4) := [others => '='];
       Last   : Natural := 0;
 
@@ -55,7 +55,7 @@ package body Sparrow.Base64 with SPARK_Mode is
             end if;
          end;
          if Using = Standard then
-            Last := Result'Last;   --  the rest of the group is the '=' padding already there
+            Last := Result'Last;
          end if;
       end if;
 
@@ -92,9 +92,9 @@ package body Sparrow.Base64 with SPARK_Mode is
                      Using : Alphabet := Standard)
    is
       Table   : Value_Table renames Values (Using);
-      Pending : Natural := 0;                  --  holds the Bits waiting for the next character
-      Bits    : Natural range 0 .. 6 := 0;     --  0, 2, 4 or 6
-      Length  : Natural := Text'Length;        --  without the '=' padding
+      Pending : Natural := 0;
+      Bits    : Natural range 0 .. 6 := 0;
+      Length  : Natural := Text'Length;
 
       ----------------
       -- Holds_Bits --

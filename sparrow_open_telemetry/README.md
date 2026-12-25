@@ -5,7 +5,7 @@ them on to Jaeger, Tempo, Honeycomb, Datadog or any other tracing backend.
 
 ```toml
 [[depends-on]]
-sparrow_open_telemetry = "~1.0.0"
+sparrow_open_telemetry = "~2.0.0"
 ```
 
 ```ada

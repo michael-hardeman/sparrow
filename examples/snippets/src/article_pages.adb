@@ -1,7 +1,6 @@
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Responses;
-with Sparrow.IO.Process;
+with Sparrow.IO;
 with Sparrow.Templates; use Sparrow.Templates; use Sparrow.Templates.Bindings;
 
 package body Article_Pages is
@@ -11,8 +10,6 @@ package body Article_Pages is
    procedure Load_Views is
       Loaded, Failed : Natural;
    begin
-      --  Every *.mustache file, named by its file name.
-      --  RELOAD_TEMPLATES=on reads them again for every page.
       Load_Directory
         (Views, "templates", Loaded, Failed,
          Reload => IO.Process.Environment ("RELOAD_TEMPLATES") = "on");
@@ -25,7 +22,7 @@ package body Article_Pages is
      (Request : Http_Request; Response : in out Http_Response)
    is
       pragma Unreferenced (Request);
-      Data  : Binding_Set;   --  frees itself
+      Data  : Binding_Set;
       Found : Boolean;
 
       procedure Add_Article (Title : UTF8_String) is
@@ -35,7 +32,7 @@ package body Article_Pages is
       end Add_Article;
    begin
       Set (Data, "title", "Articles");
-      Add_Article ("Hello, Ada");   --  in real life, a loop over your rows
+      Add_Article ("Hello, Ada");
       Add_Article ("Sparrow 0.1");
       Responses.Begin_Content (Response, OK, Text_Html);
       Render (Views, "articles", Data, Response.Content, Found);

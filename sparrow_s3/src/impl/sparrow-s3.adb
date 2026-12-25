@@ -39,7 +39,7 @@ package body Sparrow.S3 is
       Scheme     : constant String := (if Scheme_End = 0 then "" else Endpoint (Endpoint'First .. Scheme_End + 2));
       Virtual    : constant Boolean := Ends_With (Host, ".amazonaws.com");
       Port_Colon : constant Natural := Ada.Strings.Fixed.Index (Host, ":", Ada.Strings.Backward);
-      Plain_Host : constant String :=   --  without a port that is the scheme's anyway
+      Plain_Host : constant String :=
         (if Port_Colon > 0
            and then ((Scheme = "https://" and then Host (Port_Colon .. Host'Last) = ":443")
                      or else (Scheme = "http://" and then Host (Port_Colon .. Host'Last) = ":80"))
@@ -73,11 +73,9 @@ package body Sparrow.S3 is
                         Session_Token => Variable ("AWS_SESSION_TOKEN"));
    end Bucket_From_Environment;
 
-   --  The encoded path of Key.
    function Path_Of (Where : Bucket; Key : String) return String is
      (To_String (Where.Base_Path) & "/" & Uri_Encode (Key, Keep_Slash => True));
 
-   --  "Code: Message" of an S3 error document, or the status when it has none.
    function Error_Of (Answer : Client.Response) return String is
       Body_Text : constant String := Client.Content (Answer);
 
@@ -99,7 +97,6 @@ package body Sparrow.S3 is
       return Code & ": " & Element ("Message");
    end Error_Of;
 
-   --  Send a signed request; Answer holds the store's answer, whatever its status.
    procedure Send
      (Where      : Bucket;
       Method     : String;
@@ -121,7 +118,7 @@ package body Sparrow.S3 is
       Signed  : constant String :=
         Signature (To_String (Where.Secret_Key), To_String (Where.Region), Service, Stamp,
                    Canonical_Request (Method, Path, "", Headers, Hash));
-      Sent    : constant String :=   --  what the client adds of its own: all but host and content-type
+      Sent    : constant String :=
         "x-amz-content-sha256: " & Hash & ASCII.LF & "x-amz-date: " & Stamp & ASCII.LF
         & (if Token = "" then "" else "x-amz-security-token: " & Token & ASCII.LF)
         & "Authorization: AWS4-HMAC-SHA256 Credential=" & To_String (Where.Access_Key) & "/"
@@ -197,7 +194,6 @@ package body Sparrow.S3 is
       end if;
    end Delete;
 
-   --  A URL for Method on Key, signed in its query (the host, and Content-Type when Media_Type is given).
    function Presigned (Where : Bucket; Method : String; Key : String; Media_Type : String; Lifetime : Positive)
       return String
    is

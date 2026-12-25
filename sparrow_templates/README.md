@@ -5,7 +5,7 @@ response's content).
 
 ```toml
 [[depends-on]]
-sparrow_templates = "~1.0.0"
+sparrow_templates = "~2.0.0"
 ```
 
 `with Sparrow.Templates` gives the whole crate, and its one spec, `src/sparrow-templates.ads`, is the whole

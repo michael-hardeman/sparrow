@@ -1,5 +1,3 @@
---  What Linux (glibc or musl, x86-64 or AArch64) numbers and lays out differently from the BSDs: the rest of
---  the POSIX bodies (../posix) are written against this.
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 with Sparrow.IO.Socket_Storage;
@@ -11,7 +9,6 @@ private package Sparrow.IO.Platform is
    function Errno_Location return Int_Access
       with Import, Convention => C, External_Name => "__errno_location";
 
-   --  errno values
    EPERM        : constant := 1;
    EINTR        : constant := 4;
    EAGAIN       : constant := 11;
@@ -35,18 +32,15 @@ private package Sparrow.IO.Platform is
    SO_REUSEADDR : constant := 2;
    SO_RCVTIMEO  : constant := 20;
    SO_SNDTIMEO  : constant := 21;
-   SO_NOSIGPIPE : constant := 0;    --  none: SIGPIPE is ignored instead (Prepare_Networking)
+   SO_NOSIGPIPE : constant := 0;
 
-   --  The option that spreads one port's connections over several listeners, if the kernel has one.
-   SO_SHARE_PORT  : constant := 15;  --  SO_REUSEPORT
+   SO_SHARE_PORT  : constant := 15;
    Balances_Ports : constant Boolean := True;
 
-   --  How socket addresses are laid out (Sparrow.IO.Socket_Storage): a 16-bit family.
    AF_INET6       : constant := 10;
    IPV6_V6ONLY    : constant := 26;
    Storage_Layout : constant Socket_Storage.Layout := (Inet6_Family => AF_INET6, Length_Byte => False);
 
-   --  struct addrinfo
    type Address_Info;
    type Address_Info_Access is access all Address_Info with Convention => C;
    type Address_Info is record
@@ -60,8 +54,8 @@ private package Sparrow.IO.Platform is
       Next           : Address_Info_Access;
    end record with Convention => C;
 
-   CLOCK_REALTIME_FAST  : constant int := 5;   --  CLOCK_REALTIME_COARSE
-   CLOCK_MONOTONIC_FAST : constant int := 6;   --  CLOCK_MONOTONIC_COARSE
+   CLOCK_REALTIME_FAST  : constant int := 5;
+   CLOCK_MONOTONIC_FAST : constant int := 6;
    RLIMIT_NOFILE        : constant := 7;
    Max_Descriptor_Limit : constant := 4_000_000;
 

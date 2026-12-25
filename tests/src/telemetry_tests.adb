@@ -1,5 +1,3 @@
---  Metrics, the health routes, and spans exported to an OpenTelemetry collector (a route of the server under test
---  plays the collector).
 with Ada.Exceptions;
 with Ada.Strings.Fixed;
 with Ada.Text_IO;
@@ -9,13 +7,8 @@ with Sparrow; use Sparrow;
 with Sparrow.Buffers;
 with Sparrow.Client;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Health;
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
-with Sparrow.Http.Servers;
-with Sparrow.Http.Spans;
+use Sparrow.Http.Routers;
 with Sparrow.IO;
-with Sparrow.IO.Process;
-with Sparrow.IO.Sockets;
 with Sparrow.Json; use Sparrow.Json;
 with Sparrow.Logs;
 with Sparrow.Metrics;
@@ -25,9 +18,6 @@ with Telemetry_Test_Handlers; use Telemetry_Test_Handlers;
 procedure Telemetry_Tests is
 
    function Contains (Text, Part : String) return Boolean is (Ada.Strings.Fixed.Index (Text, Part) > 0);
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  Sparrow.Metrics on its own
 
    procedure Metric_Checks is
       use Sparrow.Metrics;
@@ -49,7 +39,7 @@ procedure Telemetry_Tests is
       Add (Level, -3);
       Check (Value (Level) = 7, "a gauge goes up and down");
       Observe (Timing, Long_Float'(0.05));
-      Observe (Timing, Long_Float'(0.1));     --  "le" is inclusive
+      Observe (Timing, Long_Float'(0.1));
       Observe (Timing, Duration'(2.0));
       Observe (Timing, Long_Float'(30.0));
       Check (Count (Timing) = 4, "a histogram counts");
@@ -118,9 +108,6 @@ procedure Telemetry_Tests is
       end;
    end Metric_Checks;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  sampling
-
    procedure Sampling_Checks is
       Low  : constant String := [1 .. 18 => 'f'] & "00000000000001";
       High : constant String := [1 .. 18 => '0'] & "ffffffffffffff";
@@ -134,9 +121,6 @@ procedure Telemetry_Tests is
       Check (Sparrow.Http.Spans.Sampled_By_Ratio (High), "ratio 1 samples every trace");
       Sparrow.Http.Spans.Set_Exporter (null, 0.0);
    end Sampling_Checks;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  the server
 
    Port      : constant := 18_479;
    Base      : constant String := "http://127.0.0.1:18479";
@@ -189,7 +173,6 @@ procedure Telemetry_Tests is
       return Sparrow.Client.Status (Answer)'Image & " " & Sparrow.Client.Content (Answer);
    end Fetch;
 
-   --  One exported span, read back from the collector's bodies.
    type Exported_Span is record
       Trace_Id, Span_Id, Parent_Id : String (1 .. 32) := [others => ' '];
       Name                         : String (1 .. 40) := [others => ' '];
@@ -263,7 +246,6 @@ begin
    Add (Routes, Get, "/work", Work'Access);
    Server.Start;
 
-   --  Sample only what callers ask for, so that the export's own requests are not traced.
    Open_Telemetry.Start (Service => "telemetry-tests", Endpoint => Base & "/v1/traces", Sample_Ratio => 0.0);
    Await_Server;
 
@@ -322,8 +304,6 @@ begin
       Check (Contains (Page, "test_hits_total"), "the application's metrics are served too");
    end;
 
-   --  A collector that cannot be reached: spans are dropped and counted, requests do not wait. (The warning it
-   --  logs is expected; it is kept out of the output.)
    Sparrow.Logs.Configure (Threshold => Sparrow.Logs.Error);
    Open_Telemetry.Start (Service => "telemetry-tests", Endpoint => "http://127.0.0.1:1/v1/traces");
    Equal (Fetch ("/healthz"), " 200 ok", "requests go on while the collector is down");
@@ -341,5 +321,5 @@ begin
 exception
    when Problem : others =>
       Ada.Text_IO.Put_Line ("FAIL: telemetry: " & Ada.Exceptions.Exception_Information (Problem));
-      GNAT.OS_Lib.OS_Exit (1);   --  leaving normally would wait for the server task forever
+      GNAT.OS_Lib.OS_Exit (1);
 end Telemetry_Tests;

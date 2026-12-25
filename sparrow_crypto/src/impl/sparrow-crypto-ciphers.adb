@@ -25,7 +25,6 @@ package body Ciphers with SPARK_Mode => Off is
    function Cipher_Of (Algorithm : Aead_Algorithm) return Address is
      (case Algorithm is when Aes_256_Gcm => EVP_aes_256_gcm, when Chacha20_Poly1305 => EVP_chacha20_poly1305);
 
-   --  A context set up for one message: key, nonce (both ciphers default to 12 bytes) and associated data.
    function Start
      (Algorithm : Aead_Algorithm; Key : Key_Bytes; Nonce : Nonce_Bytes; Associated : String; Encrypt : Boolean)
       return Address
@@ -89,7 +88,7 @@ package body Ciphers with SPARK_Mode => Off is
       Tag     : aliased String (1 .. Tag_Length);
       Written : aliased int := 0;
       Final   : aliased int := 0;
-      Spare   : aliased String (1 .. 16);   --  where a final block would go; AEAD ciphers write none
+      Spare   : aliased String (1 .. 16);
    begin
       Plain := [others => ASCII.NUL];
       Last  := 0;
@@ -103,13 +102,13 @@ package body Ciphers with SPARK_Mode => Off is
         (Length = 0
          or else EVP_CipherUpdate (Context, Plain'Address, Written'Access, Sealed'Address, int (Length)) = 1)
         and then EVP_CIPHER_CTX_ctrl (Context, EVP_CTRL_AEAD_SET_TAG, Tag_Length, Tag'Address) = 1
-        and then EVP_CipherFinal_ex (Context, Spare'Address, Final'Access) = 1   --  checks the tag
+        and then EVP_CipherFinal_ex (Context, Spare'Address, Final'Access) = 1
         and then Natural (Written) = Length;
       EVP_CIPHER_CTX_free (Context);
       if Valid then
          Last := Length;
       else
-         Plain := [others => ASCII.NUL];   --  nothing unauthenticated leaves
+         Plain := [others => ASCII.NUL];
          Clear_Errors;
       end if;
    end Open;

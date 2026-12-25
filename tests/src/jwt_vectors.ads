@@ -1,5 +1,3 @@
---  Keys, a JWKS and tokens made with Python's cryptography package by tests/jwt_vectors.py, for checking
---  Sparrow's signatures against another implementation. Test keys only; run it again to make new ones.
 package Jwt_Vectors is
 
    Jwks : constant String :=

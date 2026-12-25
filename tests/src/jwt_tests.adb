@@ -11,7 +11,6 @@ procedure Jwt_Tests is
    Claims : Document (Node_Capacity => 32, Text_Capacity => 1024);
    Valid  : Boolean;
 
-   --  The example token of jwt.io (HS256, secret "your-256-bit-secret"), which has no exp.
    Known : constant String :=
      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
      & "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ."
@@ -40,7 +39,6 @@ begin
    end;
 
    declare
-      --  {"alg":"none"} header with a valid-looking body
       None : constant String := Sign (Secret, "{""exp"":99999999999}");
       Forged : constant String := "eyJhbGciOiJub25lIn0" & None (37 .. None'Last);
    begin
@@ -68,7 +66,7 @@ begin
    declare
       use Jwt_Vectors;
       Keys : constant Key_Set := Parse_Jwks (Jwks);
-      Late : constant Unix_Seconds := 4_102_444_800;   --  the vectors' exp
+      Late : constant Unix_Seconds := 4_102_444_800;
 
       function Verifies (Token : String; Using : Key_Set := Keys; Now : Unix_Seconds := 1_700_000_000)
          return Boolean
@@ -81,7 +79,6 @@ begin
 
       function Url (Text : String) return String is (Sparrow.Base64.Encode (Text, Sparrow.Base64.Url_Safe));
 
-      --  Token with its header replaced by Header (and the signature kept).
       function With_Header (Token : String; Header : String) return String is
          Dot : Natural := 0;
       begin
@@ -94,7 +91,6 @@ begin
          return Url (Header) & Token (Dot .. Token'Last);
       end With_Header;
 
-      --  Token with one character of its payload changed.
       function Tampered (Token : String) return String is
          Result : String := Token;
          Dot    : Natural := 0;
@@ -128,7 +124,6 @@ begin
              and then not Verifies (With_Header (Rs256_Token, "{""alg"":""RS256""}")),
              "a header that changes the algorithm or drops the key");
       declare
-         --  The classic confusion: HS256 with the RSA public key as the secret.
          Forged_Head : constant String := Url ("{""alg"":""HS256"",""kid"":""rsa1""}");
          Forged_Body : constant String := Url ("{""sub"":""admin"",""exp"":4102444800}");
          Forged_Mac  : constant String :=
@@ -140,7 +135,6 @@ begin
       Equal (Key_Id_Of (Es256_Token), "ec1", "the kid of a header");
       Equal (Key_Id_Of ("not a token") & Key_Id_Of ("a.b.c") & Key_Id_Of (""), "", "the kid of garbage");
 
-      --  Signing, then verifying with the public half.
       declare
          procedure Round_Trip (Pem : String) is
             Signer : constant Private_Key := Private_From_Pem (Pem);

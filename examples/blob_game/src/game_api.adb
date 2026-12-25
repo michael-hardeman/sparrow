@@ -1,7 +1,5 @@
 with Arena;
 with Sparrow.Encoding;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Streams;
 
 package body Game_Api is
 
@@ -12,7 +10,7 @@ package body Game_Api is
    begin
       Arena.Join ((if Name'Length in 1 .. 32 then Name else "Blob"), Socket, Joined);
       if not Joined then
-         Sparrow.Http.Streams.Close (Socket);   --  full
+         Sparrow.Http.Streams.Close (Socket);
       end if;
    end On_Open;
 

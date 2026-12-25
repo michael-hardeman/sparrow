@@ -7,7 +7,7 @@ not depend on `sparrow_http`: a worker that only uses Valkey as a cache or queue
 
 ```toml
 [[depends-on]]
-sparrow_valkey = "~1.0.0"
+sparrow_valkey = "~2.0.0"
 ```
 
 `with Sparrow.Valkey` gives the whole crate, and its one spec, `src/sparrow-valkey.ads`, is the whole

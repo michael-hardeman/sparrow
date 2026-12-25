@@ -4,7 +4,7 @@ package body Public_Keys with SPARK_Mode => Off is
    EVP_PKEY_RSA     : constant := 6;
    EVP_PKEY_EC      : constant := 408;
    EVP_PKEY_ED25519 : constant := 1087;
-   EVP_PKEY_PUBLIC_KEY : constant := 16#86#;   --  the public key and its domain parameters
+   EVP_PKEY_PUBLIC_KEY : constant := 16#86#;
 
    Minimum_Rsa_Bits : constant := 2048;
 
@@ -74,9 +74,6 @@ package body Public_Keys with SPARK_Mode => Off is
    function d2i_ECDSA_SIG (Into : Address; From : access Address; Length : long) return Address
       with Import, Convention => C, External_Name => "d2i_ECDSA_SIG";
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  References
-
    overriding procedure Adjust (This : in out Key_Reference) is
    begin
       if This.Handle /= Null_Address and then EVP_PKEY_up_ref (This.Handle) /= 1 then
@@ -97,7 +94,6 @@ package body Public_Keys with SPARK_Mode => Off is
    function Kind (Key : Public_Key) return Key_Kind is (Key.Reference.Kind);
    function Kind (Key : Private_Key) return Key_Kind is (Key.Reference.Kind);
 
-   --  What Handle is, when it is one of the kinds taken; None (and Handle freed) otherwise.
    function Kind_Of (Handle : Address) return Key_Kind is
       Result : Key_Kind := None;
    begin
@@ -152,7 +148,6 @@ package body Public_Keys with SPARK_Mode => Off is
       return (Reference => (Ada.Finalization.Controlled with Handle => Handle, Kind => Found));
    end Private_From;
 
-   --  A key of the algorithm Name (NUL-terminated in C) from Parameters.
    function From_Data (Name : String; Parameters : Parameter_List) return Address is
       Context : constant Address := EVP_PKEY_CTX_new_from_name (Null_Address, To_C (Name), Null_Address);
       Result  : aliased Address := Null_Address;
@@ -168,7 +163,6 @@ package body Public_Keys with SPARK_Mode => Off is
       return Result;
    end From_Data;
 
-   --  Number (big-endian, as a JWK has it) in the machine's order, as OSSL_PARAM integers are.
    function Native_Order (Number : String) return String is
       Result : String (1 .. Number'Length);
    begin
@@ -206,7 +200,7 @@ package body Public_Keys with SPARK_Mode => Off is
       Group_Name : aliased constant char_array := To_C ("group");
       Point_Name : aliased constant char_array := To_C ("pub");
       Group      : aliased constant char_array := To_C ("P-256");
-      Point      : aliased constant String := Character'Val (4) & X & Y;   --  uncompressed
+      Point      : aliased constant String := Character'Val (4) & X & Y;
    begin
       if X'Length /= Coordinate_Bytes or else Y'Length /= Coordinate_Bytes then
          return No_Public_Key;
@@ -232,7 +226,6 @@ package body Public_Keys with SPARK_Mode => Off is
    type Pem_Reader is access function (Bio : Address; Into, Callback, User : Address) return Address
       with Convention => C;
 
-   --  A PEM key of Text, read by Reader.
    function Read_Pem (Text : String; Reader : Pem_Reader) return Address
    is
       Bio    : Address;
@@ -268,11 +261,8 @@ package body Public_Keys with SPARK_Mode => Off is
 
    function Public_Of (Key : Private_Key) return Public_Key is
    begin
-      return (Reference => Key.Reference);   --  Adjust takes a reference
+      return (Reference => Key.Reference);
    end Public_Of;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  ECDSA signatures: r then s, 32 bytes each, in a JWS; DER for OpenSSL
 
    function Der_Of (Raw : String) return String is
       Signature : constant Address := ECDSA_SIG_new;
@@ -290,7 +280,7 @@ package body Public_Keys with SPARK_Mode => Off is
          Fail ("ECDSA_SIG_set0");
       end if;
       declare
-         Result : aliased String (1 .. 80);   --  72 at most for P-256
+         Result : aliased String (1 .. 80);
          Cursor : aliased Address := Result'Address;
          Length : constant int := i2d_ECDSA_SIG (Signature, Cursor'Access);
       begin
@@ -319,9 +309,6 @@ package body Public_Keys with SPARK_Mode => Off is
       ECDSA_SIG_free (Signature);
       return Result;
    end Raw_Of;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  Verifying and signing
 
    function Digest_For (Kind : Key_Kind) return Address is
      (if Kind = Ed25519 then Null_Address else EVP_sha256);
@@ -356,7 +343,7 @@ package body Public_Keys with SPARK_Mode => Off is
 
    function Sign (Key : Private_Key; Message : String) return String is
       Context : constant Address := EVP_MD_CTX_new;
-      Result  : aliased String (1 .. Max_Rsa_Signature_Bytes);   --  8192-bit RSA at most
+      Result  : aliased String (1 .. Max_Rsa_Signature_Bytes);
       Length  : aliased size_t := Result'Length;
       Status  : int := 0;
    begin

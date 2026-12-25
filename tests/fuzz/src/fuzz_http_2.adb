@@ -1,15 +1,6 @@
---  A client's bytes to an HTTP/2 session, after the preface and an empty SETTINGS: the input is cut into reads
---  where its bytes say (the first byte of each read gives its length), and the session is answered as the server
---  answers it, every request with a small body.
---
---  Properties: nothing raises (contracts are checked: -gnata); a read is never said to be used past its end;
---  after a connection error nothing more is read; what the session sends is whole frames no larger than 16 KiB,
---  and every header block in it decodes on its own (the encoder keeps no table).
 with Fuzz_Driver; use Fuzz_Driver;
 with Sparrow.Buffers; use Sparrow.Buffers;
-with Sparrow.Http.Hpack;
-with Sparrow.Http.Http_2; use Sparrow.Http.Http_2;
-with Sparrow.Http.Parser;
+with Sparrow.Http; use Sparrow.Http.Http_2;
 with Sparrow.Times;
 
 procedure Fuzz_Http_2 is
@@ -19,7 +10,6 @@ procedure Fuzz_Http_2 is
    Limits : constant Sparrow.Http.Parser.Limits :=
      (Max_Head_Length => 2048, Max_Body_Length => 4096, Max_Streamed_Length => 8192);
 
-   --  Output is whole frames, each at most 16 KiB, and its header blocks decode.
    procedure Check_Output (Output : Buffer) is
       Text     : constant String := Content (Output);
       Position : Natural := Text'First;
@@ -35,7 +25,7 @@ procedure Fuzz_Http_2 is
          begin
             Check (Length <= Frame_Size and then Text'Last - Position + 1 - 9 >= Length,
                    "every frame is whole and at most 16 KiB");
-            if Kind in 1 | 9 then   --  HEADERS, CONTINUATION
+            if Kind in 1 | 9 then
                Append (Block, Text (Position + 9 .. Position + 8 + Length));
                if Flags / 4 mod 2 = 1 then
                   declare
@@ -84,7 +74,7 @@ procedure Fuzz_Http_2 is
                           Sparrow.Http.Parser.Parse_Head (Text, Limits);
                         pragma Unreferenced (Head);
                      begin
-                        null;   --  the parser decides; it must not fail
+                        null;
                      end;
                   end if;
                   Clear (Into);
@@ -112,7 +102,7 @@ procedure Fuzz_Http_2 is
    procedure Test (Input : String) is
       This     : Session;
       Output   : Buffer;
-      Pending  : Buffer;   --  bytes read and not yet used
+      Pending  : Buffer;
       Position : Natural := Input'First;
       Used     : Natural;
       Now      : Sparrow.Times.Milliseconds := 0;

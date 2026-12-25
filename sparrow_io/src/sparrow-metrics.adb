@@ -15,17 +15,15 @@ package body Sparrow.Metrics with SPARK_Mode => Off is
       Name   : String_Access;
       Help   : String_Access;
       Kind   : Metric_Kind := Counter_Kind;
-      Bounds : Bounds_Access;   --  histograms
+      Bounds : Bounds_Access;
    end record;
 
    type Series is record
       Family : Positive := 1;
-      Set    : String_Access;   --  the labels, without braces
+      Set    : String_Access;
       First  : Positive := 1;
    end record;
 
-   --  Written under Registry's lock and only appended to; a total is raised after its entry is complete, so a
-   --  reader that takes the total first sees whole entries.
    Families     : array (1 .. Max_Families) of Family;
    Series_Table : array (1 .. Max_Series) of Series;
    Cells        : array (1 .. Max_Cells) of aliased Cell := [others => 0];
@@ -33,9 +31,6 @@ package body Sparrow.Metrics with SPARK_Mode => Off is
    Family_Total : Natural := 0 with Atomic;
    Series_Total : Natural := 0 with Atomic;
    Cell_Total   : Natural := 0;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  names and labels
 
    function Valid_Name (Name : String; Colons : Boolean) return Boolean is
       function Allowed (Item : Character; First : Boolean) return Boolean is
@@ -53,7 +48,6 @@ package body Sparrow.Metrics with SPARK_Mode => Off is
       return True;
    end Valid_Name;
 
-   --  Text with backslash and line feed escaped, and the quote too when Quote.
    function Escaped (Text : String; Quote : Boolean) return String is
       Result : String (1 .. 2 * Text'Length);
       Last   : Natural := 0;
@@ -85,15 +79,11 @@ package body Sparrow.Metrics with SPARK_Mode => Off is
       elsif Right'Length = 0 then Left
       else Labels (String (Left) & "," & String (Right)));
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  declaring
-
    function Same (Left, Right : Bucket_Bounds) return Boolean is
      (Left'Length = Right'Length
       and then (for all Offset in 0 .. Left'Length - 1 => Left (Left'First + Offset) = Right (Right'First + Offset)));
 
    protected Registry is
-      --  The first cell of the series Name{Set}, declared now if it is new; and its family.
       procedure Find_Or_Add
         (Name    : String;
          Help    : String;
@@ -178,9 +168,6 @@ package body Sparrow.Metrics with SPARK_Mode => Off is
       return First;
    end Declare_Series;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  counters and gauges
-
    function New_Counter (Name : String; Help : String; With_Labels : Labels := No_Labels) return Counter is
      (First => Declare_Series (Name, Help, Counter_Kind, With_Labels));
 
@@ -211,9 +198,6 @@ package body Sparrow.Metrics with SPARK_Mode => Off is
    function Value (This : Gauge) return Long_Long_Integer is
      (if This.First = 0 then 0 else Long_Long_Integer (Cells (This.First)));
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  histograms: one cell per bound, one for +Inf (each counts its own bucket only), then the sum in millionths
-
    function New_Histogram
      (Name        : String;
       Help        : String;
@@ -233,18 +217,18 @@ package body Sparrow.Metrics with SPARK_Mode => Off is
             return (First => First, Family => Index);
          end if;
       end loop;
-      raise Program_Error;   --  Declare_Series has just added it
+      raise Program_Error;
    end New_Histogram;
 
-   Largest_Sum : constant Long_Float := 9.0E12;   --  in units: a millionth of it still fits a cell many times
+   Largest_Sum : constant Long_Float := 9.0E12;
 
    procedure Observe (This : Histogram; Item : Long_Float) is begin
-      if This.First = 0 or else Item /= Item then   --  NaN: not recorded
+      if This.First = 0 or else Item /= Item then
          return;
       end if;
       declare
          Bounds : Bucket_Bounds renames Families (This.Family).Bounds.all;
-         Bucket : Natural := Bounds'Length;   --  +Inf
+         Bucket : Natural := Bounds'Length;
          Clamped : constant Long_Float := Long_Float'Max (-Largest_Sum, Long_Float'Min (Largest_Sum, Item));
       begin
          for Index in Bounds'Range loop
@@ -273,19 +257,15 @@ package body Sparrow.Metrics with SPARK_Mode => Off is
       return Total;
    end Count;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  the text format
-
    function Whole_Image (Value : Long_Long_Integer) return String is
       Text : constant String := Value'Image;
    begin
       return (if Text (Text'First) = ' ' then Text (Text'First + 1 .. Text'Last) else Text);
    end Whole_Image;
 
-   --  Millionths as a decimal: 2500000 is "2.5", 5000 is "0.005".
    function Decimal_Image (Millionths : Long_Long_Integer) return String is
       Size     : constant Long_Long_Integer := abs Millionths;
-      Fraction : constant String := Whole_Image (1_000_000 + Size mod 1_000_000);   --  "1" & six digits
+      Fraction : constant String := Whole_Image (1_000_000 + Size mod 1_000_000);
       Last     : Natural := Fraction'Last;
    begin
       while Last > Fraction'First and then Fraction (Last) = '0' loop

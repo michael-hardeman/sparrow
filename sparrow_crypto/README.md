@@ -6,7 +6,7 @@ A program built against an older OpenSSL refuses to start and says what to updat
 
 ```toml
 [[depends-on]]
-sparrow_crypto = "~1.0.0"
+sparrow_crypto = "~2.0.0"
 ```
 
 Keys, digests, signatures and ciphertexts are bytes (`String`), indexed from 1.
@@ -25,9 +25,10 @@ Keys, digests, signatures and ciphertexts are bytes (`String`), indexed from 1.
 | `.Public_Keys` | RSA (RS256), ECDSA P-256 (ES256) and Ed25519 keys from JWK parts or PEM; verify and sign as JWS does |
 | `.Random` | Random bytes and URL-safe tokens |
 | `Sparrow.Tls` | TLS 1.2 and 1.3 on a connected socket, server or client side |
+| `Sparrow.Proof_Of_Work` | A captcha without a third party: signed challenges the browser solves with SHA-256, each solution accepted once in a `Stores.Bucket_Store` you pass |
 
-`with Sparrow.Crypto` gives every package but `Sparrow.Tls`, and its one spec, `src/sparrow-crypto.ads`, is
-their whole interface. The bodies are in `src/impl`.
+`with Sparrow.Crypto` gives every package but `Sparrow.Tls` and `Sparrow.Proof_Of_Work`, and its one spec,
+`src/sparrow-crypto.ads`, is their whole interface. The bodies are in `src/impl`.
 
 ## Passwords
 

@@ -59,8 +59,9 @@
 <br>
 
 {{#logged_in}}
-<form method="post" action="/threads/{{id}}/replies" id="reply">
+<form data-work method="post" action="/threads/{{id}}/replies" id="reply">
   <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+  <input type="hidden" name="work">
   <table border="0" cellpadding="3" cellspacing="1" width="100%" class="forumline">
     <tr><th class="thHead" colspan="2" height="25"><b>Post a reply</b></th></tr>
     {{#error}}

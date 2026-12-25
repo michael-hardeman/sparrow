@@ -1,5 +1,3 @@
---  The outbound client: its URL and response-head parsing, against a Sparrow server in this process (plain and
---  over TLS), and against a scripted server for the answers a well-behaved one never gives.
 with Ada.Exceptions;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
@@ -9,11 +7,8 @@ with Sparrow.Client;
 with Sparrow.Client_Wire; use Sparrow.Client_Wire;
 with Sparrow.Encoding;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Routers;
-with Sparrow.Http.Servers;
-with Sparrow.IO.Process;
-with Sparrow.IO.Sockets; use Sparrow.IO.Sockets;
 with Sparrow.IO; use Sparrow.IO;
+use Sparrow.IO.Sockets;
 with Sparrow.Tls;
 
 procedure Client_Tests is
@@ -25,9 +20,6 @@ procedure Client_Tests is
    Port   : constant := 18_477;
    Routes : Routers.Router (8);
    Server_Context : aliased Sparrow.Tls.Context;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  URLs and heads
 
    function Target_Of (Url : String) return String is
       Parts : constant Url_Parts := Split_Url (Url);
@@ -114,11 +106,8 @@ procedure Client_Tests is
       Check (Head_Of ([1 .. 5000 => 'x']).Outcome = Invalid, "a head: longer than the limit");
    end Head_Tests;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  a scripted server: answers each connection with the next answer as written, and keeps what it was sent
-
    Script_Port : constant := 18_476;
-   Silent      : constant String := "(silent)";   --  answer nothing, and hold the connection for 3 seconds
+   Silent      : constant String := "(silent)";
 
    type Answer_List is array (1 .. 4) of Unbounded_String;
 
@@ -134,7 +123,6 @@ procedure Client_Tests is
       Total    : Positive;
       Seen     : Unbounded_String;
    begin
-      --  Listening before Start returns, so the caller's client cannot connect first.
       accept Start (Answers : Answer_List; Count : Positive) do
          Script := Answers;
          Total  := Count;
@@ -189,7 +177,6 @@ procedure Client_Tests is
       end Finished;
    end Script_Server;
 
-   --  The answers of Count connections, and what was sent; Problem is the client's Request_Error, if any.
    procedure Scripted
      (Answers  : Answer_List;
       Count    : Positive;
@@ -316,9 +303,6 @@ procedure Client_Tests is
       Refused ("http://127.0.0.1/", "", "a method that is not a token is refused", Method => "GET /x");
       Refused ("http://no-such-host.invalid/", "", "a name that does not resolve raises Request_Error");
    end Refusal_Tests;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  against Sparrow's own server
 
    task type Server_Task is
       entry Start (Secure : Boolean);

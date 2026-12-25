@@ -13,8 +13,6 @@ package body Zlib_Check is
    function Compile_Flags return unsigned_long
       with Import, Convention => C, External_Name => "zlibCompileFlags";
 
-   --  Inflate with z_stream laid out for a zlib whose uLong is Long_Word (C's long differs between systems:
-   --  32 bits on 64-bit Windows).
    generic
       type Long_Word is mod <>;
    function Inflate_With (Data : String; Limit : Positive) return String;
@@ -50,11 +48,9 @@ package body Zlib_Check is
 
       Stream : aliased Z_Stream;
       Output : String_Access := new String (1 .. Limit);
-      Input  : aliased constant String := Data & ' ';   --  never empty, so it has an address
+      Input  : aliased constant String := Data & ' ';
       Result : int;
    begin
-      --  31: gzip. Version and size are checked by inflateInit2_ against the library's own; the size is C's
-      --  sizeof, trailing padding included, which 'Size leaves out.
       Result := Inflate_Init (Stream'Access, 31, Zlib_Version, int (Z_Stream'Object_Size / 8));
       if Result /= 0 then
          Free (Output);
@@ -86,7 +82,6 @@ package body Zlib_Check is
    function Inflate_64 is new Inflate_With (Interfaces.Unsigned_64);
 
    function Inflated (Data : String; Limit : Positive := 64_000_000) return String is
-      --  zlibCompileFlags, bits 2 and 3: the size of uLong (1: 32 bits, 2: 64 bits).
       Long_Size : constant unsigned_long := (Compile_Flags / 4) mod 4;
    begin
       return (if Long_Size = 1 then Inflate_32 (Data, Limit) else Inflate_64 (Data, Limit));

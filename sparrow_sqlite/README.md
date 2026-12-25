@@ -5,7 +5,7 @@ themselves when they go out of scope, so a handler that raises leaks nothing.
 
 ```toml
 [[depends-on]]
-sparrow_sqlite = "~1.0.0"
+sparrow_sqlite = "~2.0.0"
 ```
 
 `with Sparrow.Sqlite` gives the whole crate, and its one spec, `src/sparrow-sqlite.ads`, is the whole

@@ -9,7 +9,7 @@ package body Sparrow.Chunked with SPARK_Mode is
      with Post => Hex_Value'Result <= 15;
 
    procedure Decode (This : in out Decoder; Received : String; Consumed : out Natural; Content : out Span) is
-      Position : Positive;   --  the next byte to look at
+      Position : Positive;
 
       procedure Fail (Too_Large : Boolean) is begin
          This.State     := Failed;
@@ -42,7 +42,6 @@ package body Sparrow.Chunked with SPARK_Mode is
             end;
          end if;
 
-         --  One byte of framing.
          if This.Framing = This.Framing_Limit then
             Fail (Too_Large => True);
          else
@@ -87,7 +86,7 @@ package body Sparrow.Chunked with SPARK_Mode is
                      if Symbol /= ASCII.LF then
                         Fail (Too_Large => False);
                      elsif This.Remaining = 0 then
-                        This.State := Trailer_Start;   --  the last chunk
+                        This.State := Trailer_Start;
                      else
                         This.State := Data;
                      end if;

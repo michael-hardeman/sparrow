@@ -39,7 +39,6 @@ package body Sparrow.Jwt with SPARK_Mode is
    begin
       Sparrow.Json.Writers.Append_String (Quoted, Subject_Text);
       declare
-         --  Sound: a JSON string literal made from text, and ASCII around it.
          Claims : constant UTF8_String := UTF8_String
            ("{""sub"":" & Content (Quoted)
             & ",""iat"":" & Encoding.Decimal_Image (Long_Long_Integer (Now))
@@ -54,7 +53,6 @@ package body Sparrow.Jwt with SPARK_Mode is
       end;
    end Sign_Subject;
 
-   --  A JSON number as whole seconds, rounded down; magnitudes above Limit saturate.
    type Seconds_Claim (Valid : Boolean := False) is record
       case Valid is
          when True  => Seconds : Unix_Seconds;
@@ -69,14 +67,14 @@ package body Sparrow.Jwt with SPARK_Mode is
    ----------------
 
    function Seconds_Of (Text : String) return Seconds_Claim is
-      Precision   : constant := 10 ** 17; --  significant digits kept: below this, one more fits
-      Max_Scale   : constant := 100_000;  --  far beyond what can change a saturated or zero result
-      Position    : Natural := 0;         --  offset of the next character
+      Precision   : constant := 10 ** 17;
+      Max_Scale   : constant := 100_000;
+      Position    : Natural := 0;
       Negative    : Boolean := False;
       Significand : Long_Long_Integer := 0;
-      Scale       : Integer range -2 * Max_Scale .. 2 * Max_Scale := 0; --  value = significand * 10 ** scale
+      Scale       : Integer range -2 * Max_Scale .. 2 * Max_Scale := 0;
       Exponent    : Natural := 0;
-      Inexact     : Boolean := False;     --  a non-zero digit was dropped
+      Inexact     : Boolean := False;
       Seen        : Boolean := False;
       Magnitude   : Long_Long_Integer;
 
@@ -105,7 +103,7 @@ package body Sparrow.Jwt with SPARK_Mode is
          Position := Position + 1;
       end if;
 
-      while Is_Digit loop   --  whole part
+      while Is_Digit loop
          pragma Loop_Invariant (Significand in 0 .. Precision * 10 - 1 and then Scale in 0 .. Max_Scale);
          pragma Loop_Variant (Increases => Position);
          Seen := True;
@@ -122,7 +120,7 @@ package body Sparrow.Jwt with SPARK_Mode is
          return (Valid => False);
       end if;
 
-      if Next_Is (".") then   --  fraction
+      if Next_Is (".") then
          Position := Position + 1;
          if not Is_Digit then
             return (Valid => False);
@@ -140,7 +138,7 @@ package body Sparrow.Jwt with SPARK_Mode is
          end loop;
       end if;
 
-      if Next_Is ("eE") then   --  exponent
+      if Next_Is ("eE") then
          Position := Position + 1;
          declare
             Below : constant Boolean := Next_Is ("-");
@@ -194,8 +192,6 @@ package body Sparrow.Jwt with SPARK_Mode is
    -- Check_Signed --
    ------------------
 
-   --  The rest of a Verify, once the token's signature has been checked. Valid when the header's alg is
-   --  Algorithm and the times hold; Claims then holds the payload. First_Dot and Second_Dot are the token's dots.
    procedure Check_Signed
      (Token          : String;
       First_Dot      : Positive;
@@ -215,7 +211,6 @@ package body Sparrow.Jwt with SPARK_Mode is
       declare
          Segment : String (1 .. Decoded_Length (Token'Length));
 
-         --  Decode and parse one base64url segment into Claims.
          procedure Parse_Segment (Encoded : String; Parsed : out Boolean) is
             Last : Natural;
          begin
@@ -319,7 +314,6 @@ package body Sparrow.Jwt with SPARK_Mode is
          return;
       end if;
 
-      --  The signature first: nothing else in the token is trusted until it matches.
       declare
          Signature : String (1 .. 48);
          Last      : Natural;

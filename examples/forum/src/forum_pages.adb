@@ -3,26 +3,22 @@ with Ada.Directories;
 with Forum_BBCode;
 with Sparrow.Crypto;
 with Sparrow.Encoding;
-with Sparrow.Http.Event_Streams;
-with Sparrow.Http.Log;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.Http.Sessions; use Sparrow.Http.Sessions;
-with Sparrow.Http.Streams;
-with Sparrow.IO.Process;
+with Sparrow.IO;
 with Sparrow.Logs;
+with Sparrow.Proof_Of_Work;
 with Sparrow.Sqlite; use Sparrow.Sqlite;
 with Sparrow.Templates; use Sparrow.Templates.Bindings;
 with Sparrow.Valkey;
 
 package body Forum_Pages is
 
+   use Sparrow.Http.Sessions;
+
    package Requests renames Sparrow.Http.Requests;
    package Responses renames Sparrow.Http.Responses;
 
    Views : Sparrow.Templates.Library;
 
-   --  The schema, one step per change; add steps, never edit one that has run.
    Steps : constant Sparrow.Sqlite.Migrations.Step_List :=
      [Sparrow.Sqlite.Migrations.Step
         (1, "CREATE TABLE IF NOT EXISTS users ("
@@ -68,17 +64,14 @@ package body Forum_Pages is
    package Databases is new Sparrow.Sqlite.Per_Worker
      (Worker_Id, Path => Sparrow.IO.Process.Environment ("DATABASE", Default => "forum.db"), Steps => Steps);
 
-   --  A statement's rows as a template list, each column a name.
    procedure Add_Rows is new Sparrow.Templates.Bindings.Add_Rows (Statement);
 
    procedure Open_Connection (Worker : Worker_Id) renames Databases.Open;
    procedure Close_Connection (Worker : Worker_Id) renames Databases.Close;
 
-   --  The database connection of the worker running Request's handler.
    function Worker_Database (Request : Http_Request) return Databases.Reference is
      (Databases.Connection (Requests.Worker (Request)));
 
-   --  SESSION_SECRET (32 bytes or more) keeps people logged in across restarts; without it, a random one.
    function Session_Secret return String is
       Configured : constant String := Sparrow.IO.Process.Environment ("SESSION_SECRET", Default => "");
    begin
@@ -89,7 +82,6 @@ package body Forum_Pages is
       return Random_Secret;
    end Session_Secret;
 
-   --  VALKEY_URL keeps sessions in Valkey, where every forum server sees them; without it, in a sealed cookie.
    function Visitor_Store return Store is
       Shared : constant String := Sparrow.IO.Process.Environment ("VALKEY_URL", Default => "");
    begin
@@ -105,13 +97,44 @@ package body Forum_Pages is
 
    Visitors : constant Store := Visitor_Store;
 
-   --  Every open page, told when someone posts.
    Watchers : Sparrow.Http.Streams.Group (Capacity => 1024);
+
+   Work_Bits     : constant := 18;
+   Work_Lifetime : constant := 120;
+
+   function Work_Key return Sparrow.Proof_Of_Work.Key is
+      Shared     : constant String := Sparrow.IO.Process.Environment ("VALKEY_URL", Default => "");
+      Configured : constant String := Sparrow.IO.Process.Environment ("SESSION_SECRET", Default => "");
+      Secret     : constant String := (if Configured'Length > 0 then Configured else Random_Secret);
+   begin
+      return Sparrow.Proof_Of_Work.To_Key
+        (Secret => Sparrow.Crypto.Macs.Hmac (Sparrow.Crypto.Sha256, Secret, "proof of work"),
+         Spent  =>
+           (if Shared'Length > 0 then Sparrow.Valkey.Limits.Buckets (Shared, Name => "work")
+            else new Sparrow.Http.Limits.Memory_Buckets (Max_Keys => 100_000)));
+   end Work_Key;
+
+   Work : constant Sparrow.Proof_Of_Work.Key := Work_Key;
+
+   procedure Work_Challenge (Request : Http_Request; Response : in out Http_Response) is
+      Challenge : constant String :=
+        Sparrow.Proof_Of_Work.Challenge (Work, Work_Bits, Requests.Now (Request), Lifetime => Work_Lifetime);
+   begin
+      Responses.Set_Header (Response, "Cache-Control", "no-store");
+      Responses.Send_Bytes (Response, OK, Challenge, Text_Plain);
+   end Work_Challenge;
+
+   function Work_Done (Request : Http_Request) return Boolean is
+     (Sparrow.Proof_Of_Work.Verify
+        (Work, Requests.Form_Value (Request, "work"), Requests.Now (Request), Minimum => Work_Bits));
+
+   Work_Failed : constant String := "The spam check did not finish. Wait for it, then send the form again.";
 
    procedure Load_Views (Directory : String) is
       Loaded, Failed : Natural;
    begin
-      Sparrow.Templates.Load_Directory (Views, Directory, Loaded, Failed);
+      Sparrow.Templates.Load_Directory
+        (Views, Directory, Loaded, Failed, Reload => Sparrow.IO.Process.Environment ("RELOAD_TEMPLATES") = "on");
       if Failed > 0 or else Loaded = 0 then
          raise Program_Error with "templates in " & Directory & ": " & Sparrow.Templates.Failures (Views);
       end if;
@@ -121,18 +144,13 @@ package body Forum_Pages is
 
    Style_Sheet : constant String := "/style/" & Ada.Directories.Simple_Name (Style_Folder) & ".css";
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  helpers
-
    Topics_Per_Page : constant := 25;
    Posts_Per_Page  : constant := 15;
 
-   --  A member's title, from the number of posts they have written (the SQL expression Posts).
    function Rank_Of (Posts : String) return String is
      ("CASE WHEN " & Posts & " < 5 THEN 'New member' WHEN " & Posts & " < 25 THEN 'Member' WHEN "
       & Posts & " < 100 THEN 'Regular' ELSE 'Veteran' END");
 
-   --  The page of a thread that holds its post number Position (the first post is 1), as SQL.
    function Page_Holding (Position : String) return String is
      ("((" & Position & ") - 1) /" & Posts_Per_Page'Image & " + 1");
 
@@ -148,7 +166,6 @@ package body Forum_Pages is
       return (if Valid then Value else 0);
    end User_Id;
 
-   --  The number in the query's Name, or 0.
    function Query_Number (Request : Http_Request; Name : String) return Long_Long_Integer is
       Value : Long_Long_Integer;
       Valid : Boolean;
@@ -157,7 +174,6 @@ package body Forum_Pages is
       return (if Valid then Value else 0);
    end Query_Number;
 
-   --  The one number Sql (with ?1 bound to Id) answers.
    function Count_Of (Db : in out Database; Sql : String; Id : Long_Long_Integer) return Natural is
       Query : Statement;
    begin
@@ -166,8 +182,6 @@ package body Forum_Pages is
       return (if Next_Row (Query) then Natural (Integer_Value (Query, 1)) else 0);
    end Count_Of;
 
-   --  The page the request asks for among Items shown Per_Page at a time, kept within those there are; binds
-   --  the page links ("pages": number, current) and whether there is more than one ("paged").
    function Paged
      (Request : Http_Request; Data : in out Binding_Set; Items : Natural; Per_Page : Positive) return Positive
    is
@@ -188,8 +202,6 @@ package body Forum_Pages is
       return Current;
    end Paged;
 
-   --  Render the page template Name over Data, with what every page shows: who is logged in, the CSRF
-   --  token for its forms, and a message left by the request before (shown once). Saves the session.
    procedure Render_Page
      (Response : in out Http_Response;
       Session  : in out Sessions.Session;
@@ -215,7 +227,6 @@ package body Forum_Pages is
       end if;
    end Render_Page;
 
-   --  Leave Message for the next page, and go there.
    procedure Redirect_With
      (Response : in out Http_Response; Session : in out Sessions.Session; Location, Message : String)
    is begin
@@ -226,7 +237,6 @@ package body Forum_Pages is
       Responses.Redirect (Response, Location);
    end Redirect_With;
 
-   --  For every POST: the form must carry the session's CSRF token. Answers 403 when it does not.
    function Form_Is_Ours
      (Request : Http_Request; Response : in out Http_Response; Session : Sessions.Session) return Boolean
    is begin
@@ -236,9 +246,6 @@ package body Forum_Pages is
       Responses.Send (Response, Forbidden, "This form has expired. Go back, reload the page and try again.");
       return False;
    end Form_Is_Ours;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  reading
 
    procedure Home (Request : Http_Request; Response : in out Http_Response) is
       Session    : Sessions.Session := Visitors.Load (Request);
@@ -320,8 +327,6 @@ package body Forum_Pages is
       Render_Page (Response, Session, "board", Data);
    end Show_Board;
 
-   --  The thread page, with Error (and the reply that caused it) above the reply form when given. Without an
-   --  error, a "quote" in the query fills the reply form with that post, quoted.
    procedure Thread_Page
      (Request  : Http_Request;
       Response : in out Http_Response;
@@ -434,9 +439,6 @@ package body Forum_Pages is
       Sparrow.Http.Streams.Add (Watchers, Requests.Connection (Request));
    end Events;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  writing
-
    Max_Title : constant := 120;
    Max_Body  : constant := 10_000;
 
@@ -460,6 +462,9 @@ package body Forum_Pages is
          return;
       elsif Title'Length not in 1 .. Max_Title or else Text_Of'Length not in 1 .. Max_Body then
          Redirect_With (Response, Session, Here, "A topic needs a subject (up to 120 bytes) and a first post.");
+         return;
+      elsif not Work_Done (Request) then
+         Redirect_With (Response, Session, Here, Work_Failed);
          return;
       end if;
 
@@ -501,6 +506,9 @@ package body Forum_Pages is
       elsif Text_Of'Length not in 1 .. Max_Body then
          Thread_Page (Request, Response, Session, "A reply is 1 to 10,000 bytes.", Text_Of);
          return;
+      elsif not Work_Done (Request) then
+         Thread_Page (Request, Response, Session, Work_Failed, Text_Of);
+         return;
       end if;
 
       Begin_Transaction (Db);
@@ -526,9 +534,6 @@ package body Forum_Pages is
       Redirect_With (Response, Session, "/threads/" & Image (Id) & "?page=" & Image (Page) & "#post-" & Image (Post),
                      "");
    end Reply;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  accounts
 
    procedure Account_Page
      (Request  : Http_Request;
@@ -559,11 +564,10 @@ package body Forum_Pages is
       Account_Page (Request, Response, Session, "login");
    end Login_Form;
 
-   --  The user is Id, called Name, from now on.
    procedure Log_In (Session : in out Sessions.Session; Id : Long_Long_Integer; Name : UTF8_String) is begin
       Set (Session, "user_id", UTF8_String (Sparrow.Encoding.Decimal_Image (Id)));
       Set (Session, "user_name", Name);
-      Renew (Session);   --  a token seen before logging in is no good after
+      Renew (Session);
    end Log_In;
 
    function Valid_Name (Name : UTF8_String) return Boolean is
@@ -593,6 +597,9 @@ package body Forum_Pages is
       elsif Password'Length not in 8 .. 200 then
          Account_Page (Request, Response, Session, "register", "A password is 8 to 200 characters.");
          return;
+      elsif not Work_Done (Request) then
+         Account_Page (Request, Response, Session, "register", Work_Failed);
+         return;
       end if;
 
       Prepare (Db, Insert, "INSERT INTO users (name, password) VALUES (?1, ?2)");
@@ -611,7 +618,6 @@ package body Forum_Pages is
       Redirect_With (Response, Session, "/", "Welcome, " & String (Name) & ".");
    end Register;
 
-   --  Checked against when the name is unknown, so a wrong name takes as long as a wrong password.
    Decoy_Hash : constant String := New_Hash ("not anyone's password");
 
    procedure Login (Request : Http_Request; Response : in out Http_Response) is
@@ -633,9 +639,8 @@ package body Forum_Pages is
             return;
          end if;
       elsif Sparrow.Crypto.Passwords.Verify ("", Decoy_Hash) then
-         null;   --  never: only the time it takes matters
+         null;
       end if;
-      --  Worth watching: many of these from one client is someone guessing passwords.
       Sparrow.Http.Log.Warning (Request, "login failed",
                                 Sparrow.Http.Log.Field ("name", Requests.Form_Value (Request, "name")));
       Account_Page (Request, Response, Session, "login", "That name and password do not match.");

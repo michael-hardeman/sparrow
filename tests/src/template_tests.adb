@@ -11,7 +11,6 @@ procedure Template_Tests is
 
    Data : Binding_Set;
 
-   --  Source rendered against Data, or "<invalid>" when it does not compile.
    function Rendered (Source : String; From : Data_Source'Class := Data) return String is
       Page  : Template;
       Into  : Buffer;
@@ -86,7 +85,6 @@ begin
       Free (Page);
    end;
 
-   --  The same template over JSON.
    declare
       Document : aliased Json.Document (Node_Capacity => 256, Text_Capacity => 4096);
       Valid    : Boolean;
@@ -105,7 +103,6 @@ begin
       end;
    end;
 
-   --  A library loaded from files, with partials.
    declare
       Pages          : Library;
       Loaded, Failed : Natural;
@@ -145,7 +142,6 @@ begin
       Free (Pages);
    end;
 
-   --  Reloading: each rendering sees the files as they are.
    declare
       Folder : constant String := "obj/reloaded_templates";
       Pages  : Library;

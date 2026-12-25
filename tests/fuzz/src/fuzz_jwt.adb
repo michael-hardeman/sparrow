@@ -1,9 +1,3 @@
---  JSON Web Tokens: the input as a token (for a shared secret and for a key set), as a JWKS, and as the subject
---  of a token we sign.
---
---  Properties: Verify, Key_Sets.Verify, Key_Id_Of and Parse_Jwks return without raising on any input; a token
---  signed for a subject verifies with the same key before it expires and yields that subject, and not after it
---  expires nor with another key.
 with Fuzz_Driver; use Fuzz_Driver;
 with Sparrow.Encoding;
 with Sparrow.Json;
@@ -16,7 +10,6 @@ procedure Fuzz_Jwt is
    Now : constant Sparrow.Times.Unix_Seconds := 1_800_000_000;
    use type Sparrow.Times.Unix_Seconds;
 
-   --  Everything Test uses is its own, so libFuzzer's callback needs no trampoline.
    procedure Test (Input : String) is
       Signing : constant Key := To_Key ("a key for fuzzing, which is 32 bytes or longer");
       Other   : constant Key := To_Key ("another key for fuzzing, also 32 bytes or longer");

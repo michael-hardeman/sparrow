@@ -1,15 +1,10 @@
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Event_Streams;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Streams;
 
 package body Price_Feed is
 
    Watchers : Streams.Group (Capacity => 10_000);
 
-   --  GET /prices. In the browser:
-   --    new EventSource("/prices").addEventListener("price", ...)
    procedure Subscribe
      (Request : Http_Request; Response : in out Http_Response)
    is

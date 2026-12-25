@@ -12,10 +12,8 @@ package body Forum_BBCode is
       Link => To_Unbounded_String ("</a>")];
 
    Max_Depth   : constant := 32;
-   Max_Tag     : constant := 2_048;   --  the longest [url=...] looked at
+   Max_Tag     : constant := 2_048;
 
-   --  Text with HTML's special characters escaped; with Breaks, each line feed a <br> too, and carriage returns
-   --  dropped.
    function Escaped (Text : String; Breaks : Boolean := False) return String is
       Result : Unbounded_String;
    begin
@@ -57,7 +55,6 @@ package body Forum_BBCode is
       Depth    : Natural := 0;
       Position : Natural := Source'First;
 
-      --  Where the case-insensitive Closing next starts at or after From, or 0.
       function Find (Closing : String; From : Positive) return Natural is
          Lower : constant String (From .. Source'Last) := To_Lower (Source (From .. Source'Last));
       begin
@@ -70,7 +67,6 @@ package body Forum_BBCode is
          Append (Result, Html);
       end Push;
 
-      --  Close Tag and every tag opened inside it; False when Tag is not open.
       function Close (Tag : Kind) return Boolean is begin
          for Level in reverse 1 .. Depth loop
             if Open (Level) = Tag then
@@ -84,7 +80,6 @@ package body Forum_BBCode is
          return False;
       end Close;
 
-      --  The tag that starts at Position and ends at Last, as HTML; False when it is not one of ours.
       function Took_Tag (Last : Positive) return Boolean is
          Inside : constant String := Source (Position + 1 .. Last - 1);
          Name   : constant String (Inside'Range) := To_Lower (Inside);

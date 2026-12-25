@@ -7,7 +7,8 @@ with Sparrow.IO.Posix; use Sparrow.IO.Posix;
 with System.Multiprocessors;
 with System.Storage_Elements;
 
-package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_Up => null) is
+separate (Sparrow.IO)
+package body Process with SPARK_Mode => Off, Refined_State => (Start_Up => null) is
 
    type Time_Spec is record
       Seconds     : long;
@@ -31,7 +32,7 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
       Time : aliased Time_Spec := (0, 0);
    begin
       if C_Clock_Gettime (Clock, Time'Access) /= 0 then
-         return (0, 0);   --  cannot happen for these clocks
+         return (0, 0);
       end if;
       return Time;
    end Read;
@@ -83,7 +84,6 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
    function Environment (Name : String) return Environment_Text is
      (Environment (Name, Default => ""));
 
-   --  Text, at most 64 KiB of it, indexed from 1.
    function Normalized (Text : String) return Environment_Text is
       Kept : constant Natural := Natural'Min (Text'Length, 65_536);
       Copy : constant String (1 .. Kept) := Text (Text'First .. Text'First + Kept - 1);
@@ -133,7 +133,7 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
       if Now.Current < Unsigned_64'Min (Now.Maximum, Max_Descriptor_Limit) then
          Now.Current := Unsigned_64'Min (Now.Maximum, Max_Descriptor_Limit);
          if C_Setrlimit (RLIMIT_NOFILE, Now'Access) /= 0 or else C_Getrlimit (RLIMIT_NOFILE, Now'Access) /= 0 then
-            null;   --  keep whatever the soft limit is
+            null;
          end if;
       end if;
 
@@ -148,7 +148,7 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
       Line    : constant String := Message & ASCII.LF;
       Written : long;
    begin
-      Written := C_Write (2, Line (Line'First)'Address, size_t (Line'Length));   --  one write: the line stays whole
+      Written := C_Write (2, Line (Line'First)'Address, size_t (Line'Length));
       pragma Unreferenced (Written);
    end Log;
 
@@ -176,4 +176,4 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
       GNAT.OS_Lib.OS_Exit (Code);
    end Stop;
 
-end Sparrow.IO.Process;
+end Process;

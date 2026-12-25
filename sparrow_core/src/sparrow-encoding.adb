@@ -15,7 +15,7 @@ package body Sparrow.Encoding with SPARK_Mode is
 
    procedure Next_Line (Source : String; Position : in out Positive; Line : out Span; Found : out Boolean) is
       First : constant Positive := Position;
-      Stop  : Positive := Position;   --  the line feed, or one past the end
+      Stop  : Positive := Position;
    begin
       Line  := Empty;
       Found := Position <= Source'Last;
@@ -66,12 +66,11 @@ package body Sparrow.Encoding with SPARK_Mode is
    ----------------
 
    function Valid_Utf8 (Source : String) return Boolean is
-      Next : Natural := 0;   --  offset of the next sequence
+      Next : Natural := 0;
 
       function Byte (Offset : Natural) return Natural is (Character'Pos (Source (Source'First + Offset)))
          with Pre => Offset < Source'Length;
 
-      --  Whether the byte at Offset exists and is a continuation byte (10xxxxxx).
       function Continues (Offset : Natural) return Boolean is
         (Offset < Source'Length and then Byte (Offset) in 16#80# .. 16#BF#);
    begin
@@ -92,16 +91,16 @@ package body Sparrow.Encoding with SPARK_Mode is
                   Next := Next + 2;
                when 16#E0# .. 16#EF# =>
                   if not (Continues (Next + 1) and then Continues (Next + 2))
-                    or else (Lead = 16#E0# and then Byte (Next + 1) < 16#A0#)   --  overlong
-                    or else (Lead = 16#ED# and then Byte (Next + 1) > 16#9F#)   --  surrogate
+                    or else (Lead = 16#E0# and then Byte (Next + 1) < 16#A0#)
+                    or else (Lead = 16#ED# and then Byte (Next + 1) > 16#9F#)
                   then
                      return False;
                   end if;
                   Next := Next + 3;
                when 16#F0# .. 16#F4# =>
                   if not (Continues (Next + 1) and then Continues (Next + 2) and then Continues (Next + 3))
-                    or else (Lead = 16#F0# and then Byte (Next + 1) < 16#90#)   --  overlong
-                    or else (Lead = 16#F4# and then Byte (Next + 1) > 16#8F#)   --  above U+10FFFF
+                    or else (Lead = 16#F0# and then Byte (Next + 1) < 16#90#)
+                    or else (Lead = 16#F4# and then Byte (Next + 1) > 16#8F#)
                   then
                      return False;
                   end if;
@@ -119,7 +118,6 @@ package body Sparrow.Encoding with SPARK_Mode is
    -- To_UTF8 --
    -------------
 
-   --  The bare conversion is sound here: the precondition is Valid_Utf8 (Source).
    function To_UTF8 (Source : String) return UTF8_String is (UTF8_String (Source));
 
    --------------
@@ -169,7 +167,6 @@ package body Sparrow.Encoding with SPARK_Mode is
          end;
       end loop;
 
-      --  Sound: each code point was written as its well-formed UTF-8 sequence.
       return UTF8_String (Result (1 .. Last));
    end From_Unicode;
 
@@ -197,7 +194,6 @@ package body Sparrow.Encoding with SPARK_Mode is
          end;
       end loop;
 
-      --  Sound: every character was written as ASCII or as a well-formed two-byte sequence.
       return UTF8_String (Result (1 .. Last));
    end Encode_Latin_1;
 
@@ -212,7 +208,7 @@ package body Sparrow.Encoding with SPARK_Mode is
       Last  := Into'First - 1;
       Valid := False;
       if Source'Last = Integer'Last then
-         return;   --  no index past the end to step to; no real string ends there
+         return;
       end if;
 
       while Next <= Source'Last loop
@@ -238,7 +234,7 @@ package body Sparrow.Encoding with SPARK_Mode is
                Into (Last) := Character'Val ((Lead - 16#C0#) * 64 + Character'Pos (Source (Next + 1)) - 16#80#);
                Next        := Next + 2;
             else
-               return;   --  past U+00FF
+               return;
             end if;
          end;
       end loop;
@@ -250,7 +246,6 @@ package body Sparrow.Encoding with SPARK_Mode is
    -- Decimal_Image --
    -------------------
 
-   --  Item, indexed from 1.
    function From_One (Item : String) return String
       with Post => From_One'Result'First = 1 and then From_One'Result = Item
    is
@@ -264,7 +259,7 @@ package body Sparrow.Encoding with SPARK_Mode is
       First     : Positive;
       Magnitude : Unsigned_64 := (if Value < 0 then Unsigned_64 (-(Value + 1)) + 1 else Unsigned_64 (Value));
    begin
-      for Count in 1 .. 20 loop   --  2 ** 64 has 20 digits
+      for Count in 1 .. 20 loop
          First        := Text'Last + 1 - Count;
          Text (First) := Character'Val (Character'Pos ('0') + Natural (Magnitude mod 10));
          Magnitude    := Magnitude / 10;
@@ -273,7 +268,7 @@ package body Sparrow.Encoding with SPARK_Mode is
 
       if Value < 0 then
          if First = 1 then
-            First := 2;   --  unreachable: a negative 64-bit value has at most 19 digits
+            First := 2;
          end if;
          First        := First - 1;
          Text (First) := '-';
@@ -308,7 +303,7 @@ package body Sparrow.Encoding with SPARK_Mode is
             Digit : constant Unsigned_64 := Character'Pos (Source (Index)) - Character'Pos ('0');
          begin
             if Magnitude > (Limit - Digit) / 10 then
-               return;   --  overflow
+               return;
             end if;
             Magnitude := Magnitude * 10 + Digit;
          end;
@@ -369,7 +364,7 @@ package body Sparrow.Encoding with SPARK_Mode is
       Last  := Into'First - 1;
       Valid := False;
       if Source'Last = Integer'Last then
-         return;   --  no index past the end to step to; no real string ends there
+         return;
       end if;
 
       while Next <= Source'Last loop
@@ -377,7 +372,7 @@ package body Sparrow.Encoding with SPARK_Mode is
          pragma Loop_Variant (Increases => Next);
 
          if Last >= Into'Last then
-            return;   --  Into is too short
+            return;
          end if;
 
          Last := Last + 1;
@@ -401,7 +396,7 @@ package body Sparrow.Encoding with SPARK_Mode is
    -----------------
 
    function Query_Value (Query : String; Name : String) return Span is
-      Start : Integer := Query'First;   --  of the pair being looked at
+      Start : Integer := Query'First;
    begin
       if Query'Last = Integer'Last then
          return Empty;
@@ -412,8 +407,8 @@ package body Sparrow.Encoding with SPARK_Mode is
          pragma Loop_Variant (Increases => Start);
 
          declare
-            Stop   : Integer := Start;   --  the '&' ending the pair, or one past the end
-            Equals : Integer := 0;       --  the pair's first '=', 0 when it has none
+            Stop   : Integer := Start;
+            Equals : Integer := 0;
          begin
             while Stop <= Query'Last and then Query (Stop) /= '&' loop
                pragma Loop_Invariant (Stop >= Start and then (Equals = 0 or else Equals in Start .. Stop - 1));
@@ -427,7 +422,7 @@ package body Sparrow.Encoding with SPARK_Mode is
 
             if Equals = 0 then
                if Stop > Start and then Query (Start .. Stop - 1) = Name then
-                  return (First => Start, Last => Start - 1);   --  present, without a value
+                  return (First => Start, Last => Start - 1);
                end if;
             elsif Query (Start .. Equals - 1) = Name then
                return (First => Equals + 1, Last => Stop - 1);

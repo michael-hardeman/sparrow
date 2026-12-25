@@ -1,15 +1,8 @@
---  The HTTP/1.1 head parser and the request accessors built on it.
---
---  Properties: a complete head parses the same from exactly its own bytes, and is not complete one byte
---  short; a chunked body decodes the same whole as a byte at a time, never past its limit; every accessor of
---  a loaded request returns without raising (contracts are checked: -gnata).
 with Fuzz_Driver; use Fuzz_Driver;
 with Sparrow.Encoding;
 with Sparrow.Buffers; use Sparrow.Buffers;
-with Sparrow.Http.Multipart;
-with Sparrow.Http.Parser; use Sparrow.Http.Parser;
+with Sparrow.Http; use Sparrow.Http.Parser;
 with Sparrow.Chunked; use Sparrow.Chunked;
-with Sparrow.Http.Requests;
 
 procedure Fuzz_Http_Request is
 
@@ -18,11 +11,10 @@ procedure Fuzz_Http_Request is
 
    type Decoding is record
       State : Decoder_State;
-      Used  : Natural;     --  bytes consumed, through the body's end
-      Kept  : Buffer;      --  the body
+      Used  : Natural;
+      Kept  : Buffer;
    end record;
 
-   --  Decode Framed, Step bytes at a time as they would arrive.
    function Decoded (Framed : String; Step : Positive) return Decoding is
       Chunks   : Sparrow.Chunked.Decoder := New_Decoder (Max_Body_Length => 64, Max_Framing => 64);
       Result   : Decoding := (State => Size_Start, Used => 0, Kept => <>);

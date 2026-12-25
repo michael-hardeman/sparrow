@@ -1,16 +1,11 @@
---  WebSocket frames from clients, read one after another as the server reads its input.
---
---  Properties: no frame head or payload is read outside the input; a frame re-encoded (shortest length form,
---  same mask) reads back with the same head and payload.
 with Fuzz_Driver; use Fuzz_Driver;
 with Interfaces; use Interfaces;
-with Sparrow.Http.Frames; use Sparrow.Http.Frames;
+with Sparrow.Http; use Sparrow.Http.Frames;
 
 procedure Fuzz_Websocket_Frames is
 
    Largest : constant := 65_536;
 
-   --  A client frame as RFC 6455 5.2 writes it, with Payload masked by Mask.
    function Encoded (Final : Boolean; Kind : Opcode; Mask : String; Payload : String) return String is
       Length : constant Natural := Payload'Length;
       Masked : String (1 .. Length);

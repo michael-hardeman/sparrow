@@ -6,7 +6,6 @@ with Sparrow.Buffers;
 with Sparrow.Templates;
 with Sparrow.Times; use Sparrow.Times;
 
---  Against the server postgres_server.sh starts; skipped when nothing listens on localhost:15432.
 procedure Postgres_Tests is
    use Sparrow;
 
@@ -14,7 +13,6 @@ procedure Postgres_Tests is
    Plain : constant String := Base & "?sslmode=disable";
    Safe  : constant String := Base & "?sslmode=verify-full&sslrootcert=data/cert.pem&application_name=sparrow-tests";
 
-   --  Whether connecting to Url fails, and Last_Failure then holds Expected.
    function Refused (Url : String; Expected : String) return Boolean is
       Db : Connection;
    begin
@@ -52,7 +50,7 @@ procedure Postgres_Tests is
      ("insert_name", "insert into item (name) values ($1)", [Text_Oid]);
    Count_Items : aliased constant Statement := Define ("count_items", "select count(*) from item");
    Insert_Small : aliased constant Statement := Define
-     ("insert_small", "insert into item (name, small, single) values ($1, $2, $3)");   --  types inferred
+     ("insert_small", "insert into item (name, small, single) values ($1, $2, $3)");
    Find_Small   : aliased constant Statement := Define
      ("find_small", "select small, name as label, single from item where name like $1 order by id");
    Using_Tls   : aliased constant Statement := Define
@@ -102,7 +100,6 @@ begin
                & "stamp timestamptz, blob bytea, numbers int4[], words text[])", Result);
    Check (Result.Succeeded, "run a script: " & Last_Failure (Db));
 
-   --  The statements are local to this test program, which outlives the connection: the accesses do not dangle.
    Prepare (Db, Statement_List'[Insert_Item'Unchecked_Access, Select_Item'Unchecked_Access,
                                 Rename_All'Unchecked_Access, Insert_Name'Unchecked_Access,
                                 Count_Items'Unchecked_Access]);
@@ -156,7 +153,6 @@ begin
    Check (Is_Null (Field_At (Db, Result, 1, 12)) and then Is_Null (Field_At (Db, Result, 2, 1)),
           "outside the result reads as NULL");
 
-   --  A pipeline: three groups sent at once, read in order. The second fails and leaves the others alone.
    Bind (Db, Insert_Name); Add_Parameter (Db, UTF8_String'("second")); Execute (Db); Sync (Db);
    Bind (Db, Insert_Name); Add_Parameter (Db, Name); Execute (Db);
    Bind (Db, Insert_Name); Add_Parameter (Db, UTF8_String'("skipped")); Execute (Db); Sync (Db);
@@ -177,7 +173,6 @@ begin
    Fetch (Db, Result);
    Check (Result.Succeeded and then Result.Affected_Rows = 2, "affected rows of an update");
 
-   --  Too few parameters: the pipeline cannot be sent, and the connection stays usable once it is discarded.
    Bind (Db, Select_Item);
    Execute (Db);
    begin
@@ -189,7 +184,7 @@ begin
          Discard_Unsent (Db);
    end;
    Bind (Db, Insert_Item);
-   Add_Parameter (Db, Long_Long_Integer'(40_000));   --  does not fit int2
+   Add_Parameter (Db, Long_Long_Integer'(40_000));
    begin
       Flush (Db);
       Check (False, "an integer too wide for its parameter is refused");
@@ -217,7 +212,6 @@ begin
          Check (Last_Failure (Db)'Length > 0, "preparing a statement twice fails");
    end;
 
-   --  inferred parameter types, one-call queries, rows by name
    declare
       use Sparrow.Postgres.Queries;
       Seen  : Natural := 0;
@@ -260,7 +254,6 @@ begin
       Query (Db, Count_Items, Result);
       Check (Result.Succeeded and then Result.Row_Count = 1, "usable after a refused query");
 
-      --  rows into a template, decoded from binary by column type
       Query (Db, Find_Small, [+"inferred%"], Result);
       declare
          procedure Add_Rows is new Sparrow.Templates.Bindings.Add_Rows (Result_Reader);
@@ -287,7 +280,6 @@ begin
       end;
    end;
 
-   --  migrations
    declare
       package Migrations renames Sparrow.Postgres.Migrations;
       use Migrations;
@@ -303,7 +295,7 @@ begin
       Apply (Db, Steps);
       Apply (Db, Steps);
       Check (Migrations.Version (Db) = 2, "migrated to the last step");
-      Run_Script (Db, "SELECT count(*)::text FROM note", Result);   --  after Version: its script replaces the rows
+      Run_Script (Db, "SELECT count(*)::text FROM note", Result);
       Check (Result.Succeeded and then Text (Db, Field_At (Db, Result, 1, 1)) = "1", "each step ran once");
       begin
          Apply (Db, Broken);

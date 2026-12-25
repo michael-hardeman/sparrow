@@ -1,28 +1,22 @@
---  kqueue (macOS, FreeBSD): EV_CLEAR makes each filter report changes, as epoll's EPOLLET does. A pipe is the
---  Waker.
---
---  UNTESTED: written from the systems' headers, compiled but never run (no BSD machine was at hand).
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 with Sparrow.IO.Platform;
 with Sparrow.IO.Posix; use Sparrow.IO.Posix;
 with System;
 
-package body Sparrow.IO.Events with SPARK_Mode => Off is
+separate (Sparrow.IO)
+package body Events with SPARK_Mode => Off is
 
-   --  kqueue keeps the watch list itself.
    type Watch_List is null record;
 
-   EVFILT_READ  : constant Unsigned_16 := 16#FFFF#;   --  -1
-   EVFILT_WRITE : constant Unsigned_16 := 16#FFFE#;   --  -2
+   EVFILT_READ  : constant Unsigned_16 := 16#FFFF#;
+   EVFILT_WRITE : constant Unsigned_16 := 16#FFFE#;
    EV_ADD       : constant Unsigned_16 := 16#0001#;
    EV_DELETE    : constant Unsigned_16 := 16#0002#;
    EV_CLEAR     : constant Unsigned_16 := 16#0020#;
    EV_ERROR     : constant Unsigned_16 := 16#4000#;
    EV_EOF       : constant Unsigned_16 := 16#8000#;
 
-   --  struct kevent as 64-bit words: ident; filter, flags and fflags (little-endian, low to high); data;
-   --  udata; and on FreeBSD 12+ four words of ext. 32 bytes on macOS, 64 on FreeBSD.
    Stride : constant Positive := (if Platform.Mac then 4 else 8);
 
    type Word_Array is array (Natural range <>) of aliased Unsigned_64 with Convention => C;
@@ -74,15 +68,13 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       This.Open   := False;
    end Close;
 
-   --  One change, on its own: kevent stops at the first change that fails, and deleting a filter that was
-   --  never added fails.
    procedure Change (This : Poller; Item : Descriptor; Filter, Flags : Unsigned_16) is
       Change_Words : aliased Word_Array (0 .. Stride - 1) := [others => 0];
    begin
       Change_Words (0) := Unsigned_64 (Item);
       Change_Words (1) := Unsigned_64 (Filter) or Shift_Left (Unsigned_64 (Flags), 16);
       if C_Kevent (int (This.Handle), Change_Words'Address, 1, System.Null_Address, 0, System.Null_Address) < 0 then
-         null;   --  a descriptor that cannot be watched is never reported; its owner times it out
+         null;
       end if;
    end Change;
 
@@ -111,7 +103,7 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
         C_Kevent (int (This.Handle), System.Null_Address, 0, Raw'Address, int (Into'Length),
                   (if Timeout < 0 then System.Null_Address else Bound'Address));
    begin
-      Count := (if Got < 0 then 0 else Natural'Min (Natural (Got), Into'Length));   --  EINTR: an empty round
+      Count := (if Got < 0 then 0 else Natural'Min (Natural (Got), Into'Length));
       for Index in 0 .. Count - 1 loop
          declare
             Filter : constant Unsigned_16 := Unsigned_16 (Raw (Index * Stride + 1) and 16#FFFF#);
@@ -125,9 +117,6 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
          end;
       end loop;
    end Wait;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  Waker: a pipe
 
    procedure Open (This : in out Waker; Failure : out Error) is
       Ends : aliased array (1 .. 2) of int := [-1, -1];
@@ -156,13 +145,12 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       This.Write_End := No_Descriptor;
    end Close;
 
-   --  One byte into the pipe; all it needs is the descriptor, so a signal handler can call it.
    procedure Poke (File : int) is
       Byte    : aliased Character := 'w';
       Written : long;
    begin
       Written := C_Write (File, Byte'Address, 1);
-      pragma Unreferenced (Written);   --  a full pipe is already signalled
+      pragma Unreferenced (Written);
    end Poke;
 
    procedure Signal (This : Waker) is begin
@@ -179,7 +167,6 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
 
    Termination_File : int := -1 with Atomic;
 
-   --  Runs as a signal handler: one write, which is async-signal-safe.
    procedure On_Termination (Signal_Number : int) with Convention => C;
 
    procedure On_Termination (Signal_Number : int) is
@@ -200,4 +187,4 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       pragma Unreferenced (Old_Interrupt, Old_Terminate);
    end Signal_On_Termination;
 
-end Sparrow.IO.Events;
+end Events;

@@ -6,11 +6,9 @@ with System;
 
 package body Fuzz_Driver is
 
-   --  The binder keeps the program's arguments here.
    Argc : aliased int with Import, Convention => C, External_Name => "gnat_argc";
    Argv : aliased System.Address with Import, Convention => C, External_Name => "gnat_argv";
 
-   --  Exits rather than aborts: GNAT would turn SIGABRT into an exception. libFuzzer saves the input either way.
    procedure Fail (Report : String) is
    begin
       Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "fuzz: " & Report);

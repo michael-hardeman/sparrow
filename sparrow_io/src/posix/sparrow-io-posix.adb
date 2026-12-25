@@ -20,7 +20,7 @@ package body Sparrow.IO.Posix is
          elsif Code = EINTR then Interrupted
          elsif Code in EPIPE | ECONNABORTED | ECONNRESET | ENOTCONN then Connection_Closed
          elsif Code = ECONNREFUSED then Connection_Refused
-         elsif Code in ETIMEDOUT | EINPROGRESS then Timed_Out   --  EINPROGRESS: a connect past its bound
+         elsif Code in ETIMEDOUT | EINPROGRESS then Timed_Out
          elsif Code = EADDRINUSE then Address_In_Use
          elsif Code in EPERM | EACCES then Not_Permitted
          elsif Code in ENFILE | EMFILE then Out_Of_Descriptors
@@ -43,11 +43,11 @@ package body Sparrow.IO.Posix is
       then
          return False;
       end if;
-      pragma Warnings (Off, "condition is always*");   --  on Linux there is no such option
+      pragma Warnings (Off, "condition is always*");
       pragma Warnings (Off, "if statement has no effect");
       if SO_NOSIGPIPE /= 0 and then C_Setsockopt (File, SOL_SOCKET, SO_NOSIGPIPE, Enabled'Address, int'Size / 8) < 0
       then
-         null;   --  a pipe has no such option; and SIGPIPE is ignored process-wide as well
+         null;
       end if;
       pragma Warnings (On, "if statement has no effect");
       pragma Warnings (On, "condition is always*");

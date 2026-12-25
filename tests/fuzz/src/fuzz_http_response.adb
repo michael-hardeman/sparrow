@@ -1,9 +1,3 @@
---  What the outbound client reads from a server, or anyone in its place: response heads, and the URLs a redirect
---  names.
---
---  Properties: a complete head parses the same from exactly its own bytes, and is not complete one byte short;
---  every header value found lies inside the head; a URL accepted has a host of a name or an address and a target
---  without spaces or control bytes; nothing raises (contracts are checked: -gnata).
 with Fuzz_Driver; use Fuzz_Driver;
 with Sparrow.Client_Wire; use Sparrow.Client_Wire;
 with Sparrow.Encoding; use Sparrow.Encoding;

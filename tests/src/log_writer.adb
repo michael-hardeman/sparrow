@@ -1,5 +1,3 @@
---  Logs from several tasks at once and exits without flushing, for io_tests to read back what reached standard
---  error: every line whole, each task's lines in order, the last ones written at exit.
 with Sparrow.Logs; use Sparrow.Logs;
 
 procedure Log_Writer is
@@ -19,7 +17,7 @@ procedure Log_Writer is
       for Line in 1 .. Lines_Per_Task loop
          Info ("line", Field ("task", Long_Long_Integer (Self)), Field ("n", Long_Long_Integer (Line)));
          if Self = 1 and then Line = Lines_Per_Task / 2 then
-            Info ("long", Field ("task", 1), Field ("text", [1 .. 20_000 => 'x']));   --  written on its own
+            Info ("long", Field ("task", 1), Field ("text", [1 .. 20_000 => 'x']));
          end if;
       end loop;
    end Writer;

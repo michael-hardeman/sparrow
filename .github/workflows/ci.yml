@@ -49,10 +49,9 @@ jobs:
       - name: System libraries (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install openssl@3 libpq
-          # Both are keg-only: tell the linker, and use OpenSSL's own command line for the test certificate.
-          echo "LIBRARY_PATH=$(brew --prefix openssl@3)/lib:$(brew --prefix libpq)/lib" >> "$GITHUB_ENV"
-          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+          brew install openssl libpq
+          # The projects link both from Homebrew; the test certificate needs OpenSSL's own command line.
+          echo "$(brew --prefix openssl)/bin" >> "$GITHUB_PATH"
 
       - name: System libraries (Windows)
         if: runner.os == 'Windows'

@@ -1,13 +1,8 @@
---  multipart/form-data bodies: the input is the body of a request whose head names the boundary "XyZ".
---
---  Properties: parsing returns without raising; every part's file name has no directory in it; a field read
---  by name is the first part of that name when that part is valid UTF-8 text.
 with Ada.Strings.Fixed;
 with Fuzz_Driver; use Fuzz_Driver;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Encoding;
-with Sparrow.Http.Multipart; use Sparrow.Http.Multipart;
-with Sparrow.Http.Requests;
+with Sparrow.Http; use Sparrow.Http.Multipart;
 
 procedure Fuzz_Multipart is
 

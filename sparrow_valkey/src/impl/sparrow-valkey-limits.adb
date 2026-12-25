@@ -7,7 +7,7 @@ package body Limits is
 
    type Valkey_Buckets is limited new Stores.Bucket_Store with record
       Links  : Pools.Pool_Access;
-      Prefix : Unbounded_String;   --  "<prefix>limit:<name>:"
+      Prefix : Unbounded_String;
    end record;
 
    overriding procedure Take
@@ -18,7 +18,6 @@ package body Limits is
       Allowed     : out Boolean;
       Retry_After : out Natural);
 
-   --  KEYS[1]: the bucket; ARGV: rate (tokens a second), burst. Returns {allowed (0 or 1), seconds to wait}.
    Take_Script : constant String :=
      "local rate = tonumber(ARGV[1]) local burst = tonumber(ARGV[2]) "
      & "local time = redis.call('TIME') local now = tonumber(time[1]) + tonumber(time[2]) / 1000000 "
@@ -33,7 +32,6 @@ package body Limits is
      & "redis.call('PEXPIRE', KEYS[1], math.ceil((burst - tokens) / rate * 1000) + 1000) "
      & "return {allowed, wait}";
 
-   --  When the last warning about an unreachable server was logged: one every ten seconds is enough.
    protected Warnings is
       procedure Due (Now : Time; Log : out Boolean; Skipped : out Natural);
    private

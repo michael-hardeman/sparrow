@@ -15,7 +15,6 @@ package body Key_Sets with SPARK_Mode => Off is
          when Ed25519 => "EdDSA",
          when None    => "");
 
-   --  The bytes of base64url Text; Valid is False when it is not base64url.
    procedure Decode_Url (Text : String; Into : out Buffers.Buffer; Valid : out Boolean) is
       Decoded : String (1 .. Decoded_Length (Text'Length));
       Last    : Natural;
@@ -26,7 +25,6 @@ package body Key_Sets with SPARK_Mode => Off is
       end if;
    end Decode_Url;
 
-   --  The bytes of the base64url member Name of the object Item; "" when absent or not base64url.
    function Bytes_Of (Doc : Document; Item : Node_Count; Name : String) return String is
       Node   : constant Node_Count := Member (Doc, Item, UTF8_String (Name));
       Into   : Buffers.Buffer;
@@ -80,7 +78,7 @@ package body Key_Sets with SPARK_Mode => Off is
                      end if;
                   end if;
                   if Is_Valid (Key)
-                    and then Field ("alg") in "" | Algorithm_Of (Signing.Kind (Key))   --  as the JWK says, if it does
+                    and then Field ("alg") in "" | Algorithm_Of (Signing.Kind (Key))
                   then
                      Result.Entries.Append
                        (Entry_Of_Set'(Key_Id    => To_Unbounded_String (Field ("kid")),
@@ -109,7 +107,6 @@ package body Key_Sets with SPARK_Mode => Off is
    function Has_Key (Set : Key_Set; Key_Id : String) return Boolean is
      (for some Item of Set.Entries => Item.Key_Id = Key_Id);
 
-   --  The positions of Token's two dots; both 0 unless it has exactly two.
    procedure Find_Dots (Token : String; First_Dot, Second_Dot : out Natural) is
    begin
       First_Dot  := 0;
@@ -132,7 +129,6 @@ package body Key_Sets with SPARK_Mode => Off is
       end if;
    end Find_Dots;
 
-   --  alg and kid of Token's header; Valid is False when the header is not a JSON object.
    procedure Read_Header (Token : String; Algorithm, Key_Id : out Unbounded_String; Valid : out Boolean) is
       First_Dot, Second_Dot : Natural;
       Header                : Buffers.Buffer;
@@ -184,7 +180,7 @@ package body Key_Sets with SPARK_Mode => Off is
    is
       Algorithm, Key_Id     : Unbounded_String;
       First_Dot, Second_Dot : Natural;
-      Chosen                : Natural := 0;   --  the entry of the token's key
+      Chosen                : Natural := 0;
    begin
       Valid := False;
       Read_Header (Token, Algorithm, Key_Id, Valid);
@@ -199,7 +195,7 @@ package body Key_Sets with SPARK_Mode => Off is
             exit;
          end if;
       end loop;
-      if Chosen = 0 and then Key_Id = "" and then Count (Keys) = 1 then   --  a set of one key, a token naming none
+      if Chosen = 0 and then Key_Id = "" and then Count (Keys) = 1 then
          Chosen := Keys.Entries.First_Index;
       end if;
       if Chosen = 0 then
@@ -209,7 +205,6 @@ package body Key_Sets with SPARK_Mode => Off is
       declare
          Item : Entry_Of_Set renames Keys.Entries (Chosen);
       begin
-         --  The key decides the algorithm: the token's alg must be the one its key signs with.
          if To_String (Algorithm) /= Algorithm_Of (Signing.Kind (Item.Key))
            or else (Item.Algorithm /= "" and then Item.Algorithm /= Algorithm)
          then

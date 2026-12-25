@@ -11,7 +11,6 @@ with Sparrow.Encoding;
 procedure Sqlite_Tests is
    use type Sparrow.UTF8_String;
 
-
    Db     : Database;
    Insert : Statement;
    Query  : Statement;
@@ -57,7 +56,6 @@ begin
    Check (Text (Query, 1) = "" and then Integer_Value (Query, 2) = 0, "no current row");
    Reset (Query);
 
-   --  Bindings are cleared by Run's reset: unbound name is NULL, which NOT NULL refuses.
    Check (Raises_Violation (Name), "UNIQUE is a Constraint_Violation");
    begin
       Run (Insert);
@@ -85,7 +83,6 @@ begin
           "rollback and commit");
    Reset (Query);
 
-   --  Text another program stored that is not UTF-8: Text refuses it, Bytes reads it.
    Run_Script (Db, "insert into item (name) values (cast (x'ff41' as text))");
    Prepare (Db, Query, "select name from item where id = last_insert_rowid()");
    Check (Next_Row (Query), "a row of bad text");
@@ -124,7 +121,6 @@ begin
    Close (Db);
    Check (not Is_Open (Db), "close");
 
-   --  A file database is in write-ahead-log mode.
    if Ada.Directories.Exists ("data/test.db") then
       Ada.Directories.Delete_File ("data/test.db");
    end if;
@@ -141,8 +137,6 @@ begin
       when Database_Error => Check (not Is_Open (Db), "opening a missing file read-only fails");
    end;
 
-   --  Many connections opening a new file at once (as a server's workers do): the WAL switch must not fail with
-   --  "database is locked". Without the retry in Open this failed about one run in six.
    declare
       Fresh    : constant String := "data/concurrent.db";
       Failures : Natural := 0 with Atomic;
@@ -169,12 +163,11 @@ begin
       declare
          Openers : array (1 .. 32) of Opener;
       begin
-         null;   --  waits here for all of them
+         null;
       end;
       Check (Failures = 0, "32 connections open a new file and create a table at once");
    end;
 
-   --  columns by name, and migrations
    declare
       use Sparrow.Sqlite.Migrations;
       Fresh : Database;
@@ -244,7 +237,6 @@ begin
       end loop;
       Finalize (Rows);
 
-      --  rows into a template
       declare
          procedure Add_Rows is new Sparrow.Templates.Bindings.Add_Rows (Statement);
          Page  : Sparrow.Templates.Template;

@@ -1,16 +1,14 @@
---  Sockets over Winsock 2.
---
---  UNTESTED: written from the Windows SDK headers, compiled but never run (no Windows machine was at hand).
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
-with Sparrow.IO.Addresses; use Sparrow.IO.Addresses;
 with Sparrow.IO.Socket_Storage;
 with Sparrow.IO.Winsock; use Sparrow.IO.Winsock;
 with System;
 
-package body Sparrow.IO.Sockets with SPARK_Mode => Off is
+separate (Sparrow.IO)
+package body Sockets with SPARK_Mode => Off is
 
-   --  struct addrinfo (ADDRINFOA): the address length is a size_t here
+   use Addresses;
+
    type Address_Info;
    type Address_Info_Access is access all Address_Info with Convention => C;
    type Address_Info is record
@@ -31,7 +29,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
    procedure C_Freeaddrinfo (Result : Address_Info_Access)
       with Import, Convention => Stdcall, External_Name => "freeaddrinfo";
 
-   --  WSABUF
    type Send_Buffer is record
       Length : unsigned_long;
       Base   : System.Address;
@@ -53,7 +50,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
    IPV6_V6ONLY    : constant := 27;
    Storage_Layout : constant Socket_Storage.Layout := (Inet6_Family => AF_INET6, Length_Byte => False);
 
-   --  A socket address as Winsock takes it.
    type Raw_Address is record
       Bytes  : aliased Socket_Storage.Storage := [others => 0];
       Length : aliased int := Socket_Storage.Storage'Length;
@@ -76,7 +72,7 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
       Enabled : aliased int := 1;
    begin
       if C_Setsockopt (Socket, Level, Name, Enabled'Address, int'Size / 8) /= 0 then
-         null;   --  an option refused only costs performance
+         null;
       end if;
    end Enable;
 
@@ -131,7 +127,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
             begin
                Where (Given'Range) := Given;
                Socket_Storage.Decode (Where, Storage_Layout, Decoded, Port, Found);
-               --  The system lists an address once per protocol it serves: keep each once.
                if Found and then (for all Index in 1 .. Count => Addresses (Addresses'First - 1 + Index) /= Decoded)
                then
                   Count                                   := Count + 1;
@@ -153,7 +148,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
       Found   := Count = 1;
    end Resolve;
 
-   --  Windows has no option that spreads one port's connections over several listeners.
    function Shares_Ports return Boolean is (False);
 
    procedure Open_Listener
@@ -170,14 +164,14 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
       Listener := No_Descriptor;
       if Socket = Invalid_Socket then
          Failure := Failed;
-         if Address = Any_IPv6 then   --  no IPv6 here: every IPv4 interface, then
+         if Address = Any_IPv6 then
             Open_Listener (Any_IPv4, Port, Listener, Failure, Share_Port, Backlog);
          end if;
          return;
       end if;
 
       Enable (Socket, SOL_SOCKET, SO_EXCLUSIVEADDRUSE);
-      if Address = Any_IPv6 then   --  dual stack: Windows makes IPv6 sockets IPv6-only unless told otherwise
+      if Address = Any_IPv6 then
          declare
             Off : aliased int := 0;
          begin
@@ -209,7 +203,7 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
       Peer   := Any_IPv4;
       if Accepted = Invalid_Socket then
          Failure := Failed;
-      elsif not Set_Non_Blocking (Accepted) then   --  accepted sockets inherit it; this makes sure
+      elsif not Set_Non_Blocking (Accepted) then
          Failure := Failed;
          Close_Quietly (Accepted);
       else
@@ -233,12 +227,12 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
    end Accept_Client;
 
    procedure Bound_Waits (Socket : Socket_Handle; Timeout : Milliseconds) is
-      Bound : aliased unsigned_long := unsigned_long (Timeout);   --  a DWORD of milliseconds
+      Bound : aliased unsigned_long := unsigned_long (Timeout);
    begin
       if C_Setsockopt (Socket, SOL_SOCKET, SO_RCVTIMEO, Bound'Address, Bound'Size / 8) /= 0
         or else C_Setsockopt (Socket, SOL_SOCKET, SO_SNDTIMEO, Bound'Address, Bound'Size / 8) /= 0
       then
-         null;   --  unbounded waits, then (Winsock's connect is bounded by its own retries)
+         null;
       end if;
    end Bound_Waits;
 
@@ -287,7 +281,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
       end if;
    end Report;
 
-   --  Winsock lengths are ints: at most this much goes in one call.
    Max_Chunk : constant := 2 ** 30;
 
    procedure Receive (Socket : Descriptor; Into : in out String; Count : out Integer; Failure : out Error) is
@@ -318,4 +311,4 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
               Count, Failure);
    end Send_Pair;
 
-end Sparrow.IO.Sockets;
+end Sockets;

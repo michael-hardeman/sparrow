@@ -1,4 +1,4 @@
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Api_Tokens is
    procedure Register (Routes : in out Router);

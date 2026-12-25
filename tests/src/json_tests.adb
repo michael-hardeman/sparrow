@@ -73,7 +73,6 @@ begin
    Parse (Small, """abcdef""", Valid);
    Check (not Valid, "too much text for the document");
 
-   --  writer
    declare
       Page : Buffer;
       W    : Writer;
@@ -129,7 +128,6 @@ begin
       Free (Page);
    end;
 
-   --  paths and rules
    Parse (Doc, "{""title"": ""Ada"", ""page"": {""count"": 3, ""ratio"": 0.5, ""last"": true},"
                & " ""items"": [{""id"": 7}, {""id"": 8}], ""a.b"": 1, ""none"": null}", Valid);
    Check (Valid, "parse for paths");
@@ -164,7 +162,6 @@ begin
    Parse (Doc, "[1]", Valid);
    Equal (String (Problem (Doc, [Optional ("x", Any_Shape)])), "the body must be a JSON object", "not an object");
 
-   --  validity, iteration, integer bounds
    Parse (Doc, "{""items"": [{""n"": 1}, {""n"": 2}, {""n"": 3}], ""labels"": {""a"": ""x"", ""b"": ""y""},"
                & " ""count"": 7}", Valid);
    Check (Valid and then Is_Valid (Doc), "a parsed document is valid");
@@ -179,7 +176,7 @@ begin
       for Field in Iteration.Members (Doc, "labels") loop
          Ada.Strings.Unbounded.Append (Names, String (Name (Doc, Field)) & "=" & String (Value (Doc, Field)) & ";");
       end loop;
-      for Item in Iteration.Elements (Doc, "labels") loop   --  not an array: nothing
+      for Item in Iteration.Elements (Doc, "labels") loop
          Seen := Seen + 1;
       end loop;
       for Item in Iteration.Elements (Doc, "missing") loop
@@ -200,7 +197,6 @@ begin
    Parse (Doc, "{""broken"": ", Valid);
    Check (not Valid and then not Is_Valid (Doc), "a failed parse leaves the document invalid");
 
-   --  the bound writer
    declare
       Into : aliased Buffer;
       Json : Builders.Builder (Into'Access);

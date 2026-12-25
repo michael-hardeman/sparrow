@@ -1,10 +1,6 @@
---  A server to poke at by hand or load-test: plain HTTP on PORT (default 18476), HTTPS on PORT when TLS=1.
---  Stops on Ctrl-C or SIGTERM, answering what is in flight first.
 with Http_Test_Handlers; use Http_Test_Handlers;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Routers;
-with Sparrow.Http.Servers;
-with Sparrow.IO.Process;
+with Sparrow.IO;
 with Sparrow.Tls;
 
 procedure Demo_Server is

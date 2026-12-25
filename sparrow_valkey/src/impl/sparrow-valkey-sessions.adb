@@ -12,7 +12,6 @@ package body Sessions is
    overriding procedure Delete (This : in out Valkey_Table; Id : String);
    overriding procedure Delete_User (This : in out Valkey_Table; User : String);
 
-   --  Every session id of a user's set, deleted with the set: one round trip, and atomic.
    Delete_User_Script : constant String :=
      "local ids = redis.call('SMEMBERS', KEYS[1]) "
      & "for _, id in ipairs(ids) do redis.call('DEL', ARGV[1] .. id) end "
@@ -55,8 +54,6 @@ package body Sessions is
          Start (Link, "SET"); Add (Link, Session_Key (This, Id)); Add (Link, Data);
          Add (Link, "EXAT"); Add (Link, Ends);
          if User /= "" then
-            --  The user's set lives as long as their last session: give it an end when it has none (NX),
-            --  and move that end later (GT).
             Start (Link, "SADD"); Add (Link, User_Key (This, User)); Add (Link, Id);
             Start (Link, "EXPIREAT"); Add (Link, User_Key (This, User)); Add (Link, Ends); Add (Link, "NX");
             Start (Link, "EXPIREAT"); Add (Link, User_Key (This, User)); Add (Link, Ends); Add (Link, "GT");

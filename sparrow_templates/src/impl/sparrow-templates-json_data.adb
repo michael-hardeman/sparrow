@@ -3,7 +3,6 @@ package body Json_Data is
 
    use Sparrow.Json;
 
-   --  The node Name names inside Within ("." is Within itself).
    function Node_Of (This : Json_Source; Within : Scope; Name : UTF8_String) return Node_Count is
      (if Within > Scope (Node_Count'Last) then No_Node
       elsif Name = "." then Node_Count (Within)

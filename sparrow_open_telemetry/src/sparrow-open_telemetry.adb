@@ -5,9 +5,8 @@ with Ada.Unchecked_Deallocation;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Client;
 with Sparrow.Encoding;
-with Sparrow.Http.Log;
-with Sparrow.Http.Spans; use Sparrow.Http.Spans;
-with Sparrow.IO.Process;
+with Sparrow.Http; use Sparrow.Http.Spans;
+with Sparrow.IO;
 with Sparrow.Json; use Sparrow.Json.Builders;
 with Sparrow.Logs;
 with Sparrow.Metrics;
@@ -23,7 +22,6 @@ package body Sparrow.Open_Telemetry is
      Metrics.New_Counter ("sparrow_open_telemetry_spans_dropped_total", "Spans not exported, by reason.",
                           Metrics.Label ("reason", "send_failed"));
 
-   --  What Start was given; read by the sender task, written only while none runs.
    Service_Name : Unbounded_String;
    Url          : Unbounded_String;
    Header_Lines : Unbounded_String;
@@ -32,20 +30,17 @@ package body Sparrow.Open_Telemetry is
    type Span_Array_Access is access Span_Array;
    procedure Free is new Ada.Unchecked_Deallocation (Span_Array, Span_Array_Access);
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  the queue between the tasks that finish spans and the sender
-
    protected Queue is
       procedure Open (Limit : Positive; Batch : Positive);
       procedure Push (Item : Finished_Span; Accepted : out Boolean);
-      procedure Take (Into : out Span_Array; Count : out Natural);   --  the oldest, up to Into'Length
-      entry Wait_Work;                                               --  a batch is full, or a flush or close
+      procedure Take (Into : out Span_Array; Count : out Natural);
+      entry Wait_Work;
       procedure Want_Flush;
-      procedure Done_Sending;                                        --  ends a flush once nothing is left
+      procedure Done_Sending;
       entry Wait_Flushed;
       procedure Close;
       procedure Sender_Ended;
-      function Finished return Boolean;                              --  closed and empty
+      function Finished return Boolean;
    private
       Ring          : Span_Array_Access;
       Head          : Positive := 1;
@@ -128,9 +123,6 @@ package body Sparrow.Open_Telemetry is
       end if;
    end Enqueue;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  OTLP/JSON (opentelemetry-proto, trace/v1): ids in hex, times and integers as decimal strings
-
    function Image (Value : Long_Long_Integer) return String is
       Text : constant String := Value'Image;
    begin
@@ -167,7 +159,7 @@ package body Sparrow.Open_Telemetry is
          Json.Member ("parentSpanId", UTF8_String (Parent));
       end if;
       Json.Member ("name", UTF8_String (Item.Name (1 .. Item.Name_Length)));
-      Json.Member ("kind", Long_Long_Integer (if Item.Kind = Server then 2 else 1));   --  SERVER, INTERNAL
+      Json.Member ("kind", Long_Long_Integer (if Item.Kind = Server then 2 else 1));
       Json.Member ("startTimeUnixNano", UTF8_String (Image (Long_Long_Integer (Item.Started))));
       Json.Member ("endTimeUnixNano", UTF8_String (Image (Long_Long_Integer (Item.Ended))));
       Json.Key ("attributes");
@@ -184,7 +176,7 @@ package body Sparrow.Open_Telemetry is
       if Item.Failed then
          Json.Key ("status");
          Json.Begin_Object;
-         Json.Member ("code", Long_Long_Integer'(2));   --  STATUS_CODE_ERROR
+         Json.Member ("code", Long_Long_Integer'(2));
          Json.End_Object;
       end if;
       Json.End_Object;
@@ -226,10 +218,7 @@ package body Sparrow.Open_Telemetry is
       Json.End_Object;
    end Write_Request;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  the sender
-
-   Failing : Boolean := False;   --  the last batch failed (one warning per run of failures); the sender's own
+   Failing : Boolean := False;
 
    procedure Send (Items : Span_Array) is
       Text    : aliased Buffer;
@@ -300,8 +289,6 @@ package body Sparrow.Open_Telemetry is
    procedure Free is new Ada.Unchecked_Deallocation (Sender, Sender_Access);
 
    Running : Sender_Access;
-
-   ---------------------------------------------------------------------------------------------------------------
 
    procedure Start
      (Service      : String;

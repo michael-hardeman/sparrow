@@ -1,12 +1,10 @@
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests; use Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
+use Sparrow.Http.Requests;
 with Sparrow.Json;
 with Sparrow.Sqlite; use Sparrow.Sqlite;
 
 package body Todo_Store is
 
-   --  One step per change. Add steps; never edit one that has run.
    Steps : constant Migrations.Step_List :=
      [Migrations.Step
         (1, "CREATE TABLE todos (id INTEGER PRIMARY KEY, title TEXT)"),
@@ -19,7 +17,6 @@ package body Todo_Store is
    function Hooks return Sparrow.Http.Servers.Worker_Hooks is
      (On_Start => Databases.Open'Access, On_Stop => Databases.Close'Access);
 
-   --  GET /todos  ->  [{"id":1,"title":"Write Ada","done":false}]
    procedure List
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -40,7 +37,6 @@ package body Todo_Store is
       Reply.End_Array;
    end List;
 
-   --  POST /todos with a form field "title"
    procedure Add_Todo
      (Request : Http_Request; Response : in out Http_Response)
    is

@@ -17,7 +17,7 @@ project Sparrow_Tests is
    for Object_Dir use "obj/" & Sparrow_Tests_Config.Build_Profile;
    for Create_Missing_Dirs use "True";
    for Exec_Dir use "bin";
-   for Main use ("core_tests.adb", "crypto_tests.adb", "json_tests.adb", "jwt_tests.adb", "io_tests.adb", "tls_tests.adb", "postgres_tests.adb", "http_tests.adb", "demo_server.adb", "sqlite_tests.adb", "template_tests.adb", "client_tests.adb", "telemetry_tests.adb", "log_writer.adb", "valkey_tests.adb", "s3_tests.adb", "http_2_tests.adb");
+   for Main use ("core_tests.adb", "crypto_tests.adb", "json_tests.adb", "jwt_tests.adb", "io_tests.adb", "tls_tests.adb", "postgres_tests.adb", "http_tests.adb", "demo_server.adb", "sqlite_tests.adb", "template_tests.adb", "client_tests.adb", "telemetry_tests.adb", "log_writer.adb", "valkey_tests.adb", "s3_tests.adb", "http_2_tests.adb", "proof_of_work_tests.adb");
 
    package Compiler is
       for Default_Switches ("Ada") use Sparrow_Tests_Config.Ada_Compiler_Switches & ("-gnata", "-gnatWb");   --  source bytes kept: UTF-8 literals stay UTF-8

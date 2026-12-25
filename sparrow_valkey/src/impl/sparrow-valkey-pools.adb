@@ -13,7 +13,7 @@ package body Pools is
                return;
             end if;
          end loop;
-         raise Program_Error;   --  Available counts the free ones
+         raise Program_Error;
       end Borrow;
 
       procedure Give_Back (Index : Positive) is
@@ -53,7 +53,7 @@ package body Pools is
       exception
          when others =>
             if Is_Connected (Link) and then Replies_Due (Link) > 0 then
-               Close (Link);   --  replies still due would answer the next borrower's commands
+               Close (Link);
             end if;
             This.Guard.Give_Back (Index);
             raise;

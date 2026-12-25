@@ -6,7 +6,7 @@ pipelining. The value decoders (`Sparrow.Postgres_Wire`) are proved free of run-
 
 ```toml
 [[depends-on]]
-sparrow_postgres = "~1.0.0"
+sparrow_postgres = "~2.0.0"
 ```
 
 `with Sparrow.Postgres` gives the whole client, and its spec, `src/sparrow-postgres.ads`, is the whole

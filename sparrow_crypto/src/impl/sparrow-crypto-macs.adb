@@ -10,7 +10,7 @@ package body Macs with SPARK_Mode => Off is
       Result : aliased String (1 .. Digest_Length (Algorithm));
       Size   : aliased unsigned := 0;
    begin
-      if Secret'Length > Max_Secret then   --  what HMAC would do itself; keeps the length within an int
+      if Secret'Length > Max_Secret then
          return Hmac (Algorithm, Hashes.Hash (Algorithm, Secret), Data);
       end if;
       if C_Hmac (Digest_Of (Algorithm), Start_Of (Secret), int (Secret'Length), Start_Of (Data), Data'Length,

@@ -41,7 +41,7 @@ Needs `sparrow_http`.
 
 ```ada
 --  greetings.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Greetings is
    procedure Register (Routes : in out Router);
@@ -50,12 +50,10 @@ end Greetings;
 --  greetings.adb
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests; use Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
+use Sparrow.Http.Requests;
 
 package body Greetings is
 
-   --  GET /hello/ada?greeting=Hi  ->  "Hi, ada!"
    procedure Greet
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -66,7 +64,6 @@ package body Greetings is
       Responses.Send (Response, OK, Greeting & ", " & Name & "!");
    end Greet;
 
-   --  GET /items/42  ->  "item 42", or 404 for anything but a number
    procedure Show_Item
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -83,7 +80,6 @@ package body Greetings is
    procedure Register (Routes : in out Router) is
    begin
       Add (Routes, Get, "/hello/:name", Greet'Access);
-      --  On_Reactor: it never blocks, so it need not wait for a worker
       Add (Routes, Get, "/items/:id", Show_Item'Access, Run => On_Reactor);
    end Register;
 
@@ -100,7 +96,7 @@ Needs `sparrow_http` (which brings `sparrow_json`).
 
 ```ada
 --  bookmarks.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Bookmarks is
    procedure Register (Routes : in out Router);
@@ -109,8 +105,6 @@ end Bookmarks;
 --  bookmarks.adb
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
 with Sparrow.Json; use Sparrow.Json;
 
 package body Bookmarks is
@@ -119,7 +113,6 @@ package body Bookmarks is
      [Required ("url", Text_Shape, Shortest => 1, Longest => 2048),
       Optional ("title", Text_Shape, Longest => 200)];
 
-   --  POST /bookmarks  {"url": "https://ada-lang.io", "title": "Ada"}
    procedure Create
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -130,13 +123,10 @@ package body Bookmarks is
          Responses.Send (Response, Bad_Request, "the body is not JSON");
          return;
       elsif Problem (Fields, Rules) /= "" then
-         --  "url: required", "title: too long", ...
          Responses.Send
            (Response, Unprocessable_Content, Problem (Fields, Rules));
          return;
       end if;
-
-      --  ... store it ...
 
       Responses.Begin_Content (Response, Created, Application_Json);
       Reply.Begin_Object;
@@ -146,7 +136,7 @@ package body Bookmarks is
       Reply.Begin_Array;
       Reply.Value ("ada");
       Reply.End_Array;
-      Reply.End_Object;   --  {"url":"...","title":"Ada","tags":["ada"]}
+      Reply.End_Object;
    end Create;
 
    procedure Register (Routes : in out Router) is
@@ -166,7 +156,7 @@ Needs `sparrow_http`.
 
 ```ada
 --  site.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Site is
    procedure Register (Routes : in out Router);
@@ -174,14 +164,11 @@ end Site;
 
 --  site.adb
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Static;
 
 package body Site is
 
    procedure Register (Routes : in out Router) is
    begin
-      --  public/index.html at /, public/css/app.css at /css/app.css.
-      --  Other routes still win over this one.
       Add (Routes, Get, "/*file", Static.Folder ("public", Max_Age => 3600));
    end Register;
 
@@ -200,8 +187,7 @@ Needs `sparrow_http`. A certificate for local work:
 --  secure_hello.adb
 with Greetings;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
-with Sparrow.Http.Servers;
+use Sparrow.Http.Routers;
 with Sparrow.Tls;
 
 procedure Secure_Hello is
@@ -228,7 +214,7 @@ Needs `sparrow_crypto`. Argon2id, with the salt and cost kept in the stored stri
 ```ada
 --  password_hashes.ads
 package Password_Hashes is
-   function New_Hash (Password : String) return String;   --  store this
+   function New_Hash (Password : String) return String;
    function Matches (Password, Stored : String) return Boolean;
 end Password_Hashes;
 
@@ -241,11 +227,9 @@ package body Password_Hashes is
       Salt : Passwords.Salt_Bytes;
    begin
       Random.Fill (Salt);
-      --  "$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>"
       return Passwords.Hash (Password, Salt);
    end New_Hash;
 
-   --  Compared in constant time.
    function Matches (Password, Stored : String) return Boolean is
      (Passwords.Verify (Password, Stored));
 
@@ -261,7 +245,7 @@ Needs `sparrow_http`. The session is sealed into a cookie (AES-256-GCM); the ser
 
 ```ada
 --  accounts.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Accounts is
    procedure Register (Routes : in out Router);
@@ -270,21 +254,17 @@ end Accounts;
 --  accounts.adb
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests; use Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.Http.Sessions; use Sparrow.Http.Sessions;
-with Sparrow.IO.Process;
+use Sparrow.Http.Requests;
+use Sparrow.Http.Sessions;
+with Sparrow.IO;
 
 package body Accounts is
 
-   --  SESSION_SECRET: 32 random bytes or more (openssl rand -base64 48).
-   --  Without it, sessions last until the program restarts.
    Visitors : constant Store :=
      Cookie_Store
        (Secret => Sparrow.IO.Process.Environment
                     ("SESSION_SECRET", Default => Random_Secret));
 
-   --  Look the user up in your database, and check with Password_Hashes.
    function Password_Is_Right (Email, Password : String) return Boolean is
      (Email /= "" and then Password /= "");
 
@@ -300,7 +280,7 @@ package body Accounts is
          & "<input name=email> <input name=password type=password>"
          & "<button>Log in</button></form>",
          Media_Type => Text_Html);
-      Visitors.Save (Session, Response);   --  the cookie, when it changed
+      Visitors.Save (Session, Response);
    end Show_Login;
 
    procedure Log_In
@@ -318,7 +298,7 @@ package body Accounts is
          Responses.Redirect (Response, "/login");
          return;
       end if;
-      Renew (Session);   --  a new CSRF token at every login
+      Renew (Session);
       Set (Session, "user", Form_Text (Request, "email"));
       Visitors.Save (Session, Response);
       Responses.Redirect (Response, "/me");
@@ -370,7 +350,7 @@ tokens against another service's JWKS.
 
 ```ada
 --  api_tokens.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Api_Tokens is
    procedure Register (Routes : in out Router);
@@ -379,19 +359,16 @@ end Api_Tokens;
 --  api_tokens.adb
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests; use Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.IO.Process;
+use Sparrow.Http.Requests;
+with Sparrow.IO;
 with Sparrow.Json;
 with Sparrow.Jwt;
 
 package body Api_Tokens is
 
-   --  JWT_SECRET: 32 random bytes or more.
    Signing : constant Jwt.Key :=
      Jwt.To_Key (Sparrow.IO.Process.Environment ("JWT_SECRET"));
 
-   --  POST /token. In real life, after checking a password.
    procedure Issue
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -400,10 +377,9 @@ package body Api_Tokens is
           (Signing, Subject => "user-42", Now => Now (Request),
            Lifetime => 3600);
    begin
-      Responses.Send (Response, OK, UTF8_String (Token));   --  JWTs are ASCII
+      Responses.Send (Response, OK, UTF8_String (Token));
    end Issue;
 
-   --  GET /private with "Authorization: Bearer <token>"
    procedure Private_Page
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -436,26 +412,22 @@ Needs `sparrow_sqlite`. Each worker task opens its own connection at start: no p
 
 ```ada
 --  todo_store.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
-with Sparrow.Http.Servers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Todo_Store is
    procedure Register (Routes : in out Router);
 
-   --  Pass to Servers.Run: each worker opens its connection as it starts.
    function Hooks return Sparrow.Http.Servers.Worker_Hooks;
 end Todo_Store;
 
 --  todo_store.adb
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests; use Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
+use Sparrow.Http.Requests;
 with Sparrow.Json;
 with Sparrow.Sqlite; use Sparrow.Sqlite;
 
 package body Todo_Store is
 
-   --  One step per change. Add steps; never edit one that has run.
    Steps : constant Migrations.Step_List :=
      [Migrations.Step
         (1, "CREATE TABLE todos (id INTEGER PRIMARY KEY, title TEXT)"),
@@ -468,7 +440,6 @@ package body Todo_Store is
    function Hooks return Sparrow.Http.Servers.Worker_Hooks is
      (On_Start => Databases.Open'Access, On_Stop => Databases.Close'Access);
 
-   --  GET /todos  ->  [{"id":1,"title":"Write Ada","done":false}]
    procedure List
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -489,7 +460,6 @@ package body Todo_Store is
       Reply.End_Array;
    end List;
 
-   --  POST /todos with a form field "title"
    procedure Add_Todo
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -545,13 +515,11 @@ package body User_Queries is
    Find_User : aliased constant Statement :=
      Define ("find_user", "SELECT id, name FROM users WHERE email = $1");
 
-   --  Url: "postgresql://app@localhost/app"; add "?sslmode=verify-full"
-   --  for a server on another machine.
    procedure Open (Db : in out Connection; Url : String) is
    begin
       Connect (Db, Url);
       Postgres.Migrations.Apply (Db, Steps);
-      Prepare (Db, Find_User);   --  once per connection
+      Prepare (Db, Find_User);
    end Open;
 
    procedure Print_User (Db : in out Connection; Email : String) is
@@ -581,18 +549,17 @@ Needs `sparrow_templates`. Mustache: `{{name}}` escaped, `{{{name}}}` raw, `{{#l
 
 ```ada
 --  article_pages.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Article_Pages is
-   procedure Load_Views;   --  once, at start
+   procedure Load_Views;
    procedure Register (Routes : in out Router);
 end Article_Pages;
 
 --  article_pages.adb
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Responses;
-with Sparrow.IO.Process;
+with Sparrow.IO;
 with Sparrow.Templates; use Sparrow.Templates; use Sparrow.Templates.Bindings;
 
 package body Article_Pages is
@@ -602,8 +569,6 @@ package body Article_Pages is
    procedure Load_Views is
       Loaded, Failed : Natural;
    begin
-      --  Every *.mustache file, named by its file name.
-      --  RELOAD_TEMPLATES=on reads them again for every page.
       Load_Directory
         (Views, "templates", Loaded, Failed,
          Reload => IO.Process.Environment ("RELOAD_TEMPLATES") = "on");
@@ -616,7 +581,7 @@ package body Article_Pages is
      (Request : Http_Request; Response : in out Http_Response)
    is
       pragma Unreferenced (Request);
-      Data  : Binding_Set;   --  frees itself
+      Data  : Binding_Set;
       Found : Boolean;
 
       procedure Add_Article (Title : UTF8_String) is
@@ -626,7 +591,7 @@ package body Article_Pages is
       end Add_Article;
    begin
       Set (Data, "title", "Articles");
-      Add_Article ("Hello, Ada");   --  in real life, a loop over your rows
+      Add_Article ("Hello, Ada");
       Add_Article ("Sparrow 0.1");
       Responses.Begin_Content (Response, OK, Text_Html);
       Render (Views, "articles", Data, Response.Content, Found);
@@ -652,26 +617,21 @@ Needs `sparrow_http`. One response that stays open; the server pushes events to 
 
 ```ada
 --  price_feed.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Price_Feed is
    procedure Register (Routes : in out Router);
-   procedure Publish (Price : Integer);   --  from any task
+   procedure Publish (Price : Integer);
 end Price_Feed;
 
 --  price_feed.adb
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Event_Streams;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Streams;
 
 package body Price_Feed is
 
    Watchers : Streams.Group (Capacity => 10_000);
 
-   --  GET /prices. In the browser:
-   --    new EventSource("/prices").addEventListener("price", ...)
    procedure Subscribe
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -703,7 +663,7 @@ Needs `sparrow_http`. A chat room: every message goes to everyone connected.
 
 ```ada
 --  chat.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Chat is
    procedure Register (Routes : in out Router);
@@ -712,8 +672,6 @@ end Chat;
 --  chat.adb
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Streams;
-with Sparrow.Http.Websockets;
 
 package body Chat is
 
@@ -745,7 +703,6 @@ package body Chat is
       Context : Handler_Context) is
    begin
       if not Binary then
-         --  The server has checked that a text message is UTF-8.
          Streams.Send (Everyone, UTF8_String (Message));
       end if;
    end On_Message;
@@ -757,7 +714,6 @@ package body Chat is
 
    procedure Register (Routes : in out Router) is
    begin
-      --  In the browser: new WebSocket("ws://localhost:8080/chat")
       Add (Routes, Get, "/chat", Websockets.Serve (new Room));
    end Register;
 
@@ -772,7 +728,7 @@ Needs `sparrow_http`. A `multipart/form-data` form, held in memory up to the bod
 
 ```ada
 --  avatars.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Avatars is
    procedure Register (Routes : in out Router);
@@ -780,13 +736,10 @@ end Avatars;
 
 --  avatars.adb
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Multipart; use Sparrow.Http.Multipart;
-with Sparrow.Http.Responses;
+use Sparrow.Http.Multipart;
 
 package body Avatars is
 
-   --  <form method=post enctype=multipart/form-data>
-   --    <input name=user> <input type=file name=avatar>
    procedure Upload
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -798,7 +751,6 @@ package body Avatars is
          Responses.Fail (Response, Bad_Request);
          return;
       end if;
-      --  Choose the path yourself: never trust the client's file name.
       Save (Fields, "avatar",
             "uploads/" & String (Field (Fields, "user")) & ".png");
       Responses.Send (Response, Created, "saved");
@@ -821,7 +773,7 @@ Needs `sparrow_http`.
 
 ```ada
 --  guarded.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Guarded is
    procedure Register (Routes : in out Router);
@@ -829,18 +781,12 @@ end Guarded;
 
 --  guarded.adb
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Cors;
-with Sparrow.Http.Limits;
-with Sparrow.Http.Responses;
 
 package body Guarded is
 
-   --  Per client address: 5 at once, then one every 5 seconds.
-   --  Past that, the route answers 429 with Retry-After.
    Logins : constant Limits.Limit :=
      Limits.Per_Client (Rate => 0.2, Burst => 5);
 
-   --  Pages on https://app.example may call /api/... from the browser.
    Api : constant Cors.Policy := Cors.Allow ("https://app.example");
 
    procedure Log_In
@@ -873,6 +819,76 @@ end Guarded;
 Behind a proxy, set `BEHIND_PROXY=on` so the client is read from `X-Forwarded-For`. For limits counted
 across several servers, see the Valkey snippet.
 
+## Spam checks (proof of work)
+
+Needs `sparrow_http` and `sparrow_crypto`.
+
+```ada
+--  spam_checks.ads
+with Sparrow.Http; use Sparrow.Http.Routers;
+
+package Spam_Checks is
+   procedure Register (Routes : in out Router);
+end Spam_Checks;
+
+--  spam_checks.adb
+with Sparrow.Http; use Sparrow.Http;
+with Sparrow.IO;
+with Sparrow.Proof_Of_Work;
+
+package body Spam_Checks is
+
+   package Work renames Sparrow.Proof_Of_Work;
+
+   Bits : constant := 18;
+
+   Spent : constant Limits.Bucket_Store_Access :=
+     new Limits.Memory_Buckets (Max_Keys => 100_000);
+
+   Key : constant Work.Key :=
+     Work.To_Key
+       (Sparrow.IO.Process.Environment
+          ("WORK_SECRET", Default => Sessions.Random_Secret),
+        Spent);
+
+   procedure Challenge
+     (Request : Http_Request; Response : in out Http_Response)
+   is
+      Text : constant String :=
+        Work.Challenge (Key, Bits, Requests.Now (Request), Lifetime => 120);
+   begin
+      Responses.Set_Header (Response, "Cache-Control", "no-store");
+      Responses.Send_Bytes (Response, OK, Text, Text_Plain);
+   end Challenge;
+
+   procedure Comment
+     (Request : Http_Request; Response : in out Http_Response)
+   is
+      Solution : constant String := Requests.Form_Value (Request, "work");
+   begin
+      if not Work.Verify
+               (Key, Solution, Requests.Now (Request), Minimum => Bits)
+      then
+         Responses.Send (Response, Forbidden, "solve a challenge first");
+         return;
+      end if;
+      Responses.Send (Response, Created, "thanks");
+   end Comment;
+
+   procedure Register (Routes : in out Router) is
+   begin
+      Add (Routes, Get, "/challenge", Challenge'Access);
+      Add (Routes, Post, "/comments", Comment'Access);
+   end Register;
+
+end Spam_Checks;
+```
+
+The browser fetches `/challenge`, counts a nonce up from 0 until the SHA-256 of `challenge.nonce` starts with
+`Bits` zero bits, and sends `challenge.nonce` as the form's `work` field (the forum example's `public/work.js`
+does this). Each solution is accepted once. Several servers share the spent solutions through
+`Sparrow.Valkey.Limits.Buckets` and need the same `WORK_SECRET`.
+
 ## Logs, metrics and health checks
 
 Needs `sparrow_http`. Every request is already logged (one access-log line, with its request id), counted and
@@ -880,7 +896,7 @@ timed; this adds your own.
 
 ```ada
 --  shop.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Shop is
    procedure Register (Routes : in out Router);
@@ -888,10 +904,6 @@ end Shop;
 
 --  shop.adb
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Health;
-with Sparrow.Http.Log;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
 with Sparrow.Metrics;
 
 package body Shop is
@@ -899,7 +911,6 @@ package body Shop is
    Orders : constant Sparrow.Metrics.Counter :=
      Sparrow.Metrics.New_Counter ("shop_orders_total", "Orders placed.");
 
-   --  /readyz: whether this instance can serve. Ask your database here.
    function Database_Ready (Request : Http_Request) return Boolean is
       pragma Unreferenced (Request);
    begin
@@ -912,7 +923,6 @@ package body Shop is
       Item : constant String := Requests.Form_Value (Request, "item");
    begin
       Sparrow.Metrics.Add (Orders);
-      --  The line carries the request's id, like its access-log line.
       Log.Info (Request, "order placed", Log.Field ("item", Item));
       Responses.Send (Response, Created, "ordered");
    end Order;
@@ -920,7 +930,6 @@ package body Shop is
    procedure Register (Routes : in out Router) is
    begin
       Add (Routes, Post, "/orders", Order'Access);
-      --  /healthz, /readyz, and /metrics for Prometheus
       Health.Add (Routes, Check => Database_Ready'Access);
    end Register;
 
@@ -936,7 +945,7 @@ Needs `sparrow_client`.
 
 ```ada
 --  weather.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Weather is
    function Forecast (Request : Http_Request; City : String) return String;
@@ -944,7 +953,6 @@ end Weather;
 
 --  weather.adb
 with Sparrow.Client; use Sparrow.Client;
-with Sparrow.Http.Log;
 
 package body Weather is
 
@@ -954,7 +962,6 @@ package body Weather is
         "https://weather.example/v1/forecast?city=" & Url_Encode (City);
       Answer : Sparrow.Client.Response;
    begin
-      --  Trace_Headers carries the request's trace on to the other service.
       Get (Url, Answer,
            Headers => "Accept: application/json" & ASCII.LF
                       & Sparrow.Http.Log.Trace_Headers (Request));
@@ -976,7 +983,7 @@ Needs `sparrow_s3`. Works with AWS and with compatible stores (MinIO, R2, Garage
 
 ```ada
 --  photos.ads
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Photos is
    procedure Register (Routes : in out Router);
@@ -984,21 +991,17 @@ end Photos;
 
 --  photos.adb
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests; use Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
+use Sparrow.Http.Requests;
 with Sparrow.S3;
 
 package body Photos is
 
-   --  AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_REGION; also
-   --  AWS_ENDPOINT_URL for a store other than AWS.
    Bucket : constant Sparrow.S3.Bucket :=
      Sparrow.S3.Bucket_From_Environment ("photos");
 
    function Key_Of (Request : Http_Request) return String is
      ("photos/" & Parameter (Request, "name"));
 
-   --  PUT /photos/:name with the image as the body
    procedure Store
      (Request : Http_Request; Response : in out Http_Response) is
    begin
@@ -1007,8 +1010,6 @@ package body Photos is
       Responses.Send (Response, Created, "stored");
    end Store;
 
-   --  GET /photos/:name: the browser downloads from the store directly,
-   --  with a link good for five minutes.
    procedure Fetch
      (Request : Http_Request; Response : in out Http_Response) is
    begin
@@ -1034,9 +1035,8 @@ Needs `sparrow_valkey`. Speaks to Valkey or Redis; no C library.
 
 ```ada
 --  shared_state.ads
-with Sparrow.Http.Limits;
-with Sparrow.Http.Sessions;
-with Sparrow.IO.Process;
+with Sparrow.Http;
+with Sparrow.IO;
 with Sparrow.Valkey;
 
 package Shared_State is
@@ -1045,17 +1045,13 @@ package Shared_State is
      Sparrow.IO.Process.Environment
        ("VALKEY_URL", Default => "valkey://localhost:6379");
 
-   --  Sessions kept in Valkey: every server behind the load balancer sees
-   --  them, and they outlive restarts.
    Visitors : constant Sparrow.Http.Sessions.Store :=
      Sparrow.Http.Sessions.Table_Store (Sparrow.Valkey.Sessions.Table (Url));
 
-   --  A rate limit that every server counts together.
    Logins : constant Sparrow.Http.Limits.Limit :=
      Sparrow.Http.Limits.Per_Client
        (0.2, 5, Store => Sparrow.Valkey.Limits.Buckets (Url, "logins"));
 
-   --  Valkey as a cache, over a connection of your own (one per task).
    procedure Cache_Example;
 
 end Shared_State;
@@ -1088,8 +1084,7 @@ Needs `sparrow_open_telemetry`. Each request becomes a span; spans go to an Open
 --  traced_hello.adb
 with Greetings;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
-with Sparrow.Http.Servers;
+use Sparrow.Http.Routers;
 with Sparrow.Open_Telemetry;
 
 procedure Traced_Hello is
@@ -1097,10 +1092,9 @@ procedure Traced_Hello is
    Started : Boolean;
 begin
    Greetings.Register (Routes);
-   --  On when OTEL_EXPORTER_OTLP_ENDPOINT is set (http://localhost:4318).
    Sparrow.Open_Telemetry.Start_From_Environment ("greetings", Started);
    Servers.Run (Servers.From_Environment, Routes);
-   Sparrow.Open_Telemetry.Stop;   --  sends what is left
+   Sparrow.Open_Telemetry.Stop;
 end Traced_Hello;
 ```
 
@@ -1115,7 +1109,7 @@ Inside a handler, `Spans.Start (Request, "load user")` adds a span of your own, 
 | `HOST` | `127.0.0.1` | Address to listen on: `0.0.0.0` for every IPv4 interface, `::` for IPv4 and IPv6 |
 | `PORT` | `8080` | Port |
 | `REACTORS` | one per processor | Tasks that own the connections |
-| `WORKERS` | `8` | Tasks that run handlers which may block |
+| `WORKERS` | twice the processors, at least 8 | Tasks that run handlers which may block |
 | `ACCESS_LOG` | `on` | One log line per request |
 | `TRUST_TRACE` | `on` | Keep the `X-Request-Id` and `traceparent` a request arrives with; `off` when clients reach the server directly |
 | `BEHIND_PROXY` | `off` | Read the client's address from `X-Forwarded-For` (only when every request comes through the proxy) |

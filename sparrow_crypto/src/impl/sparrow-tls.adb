@@ -1,8 +1,6 @@
---  Sparrow.Tls over OpenSSL 3 (or LibreSSL): libssl and libcrypto, through the handful of calls below.
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 package body Sparrow.Tls with SPARK_Mode => Off is
-
 
    SSL_FILETYPE_PEM               : constant := 1;
    SSL_VERIFY_NONE                : constant := 0;
@@ -10,8 +8,8 @@ package body Sparrow.Tls with SPARK_Mode => Off is
    SSL_CTRL_MODE                  : constant := 33;
    SSL_CTRL_SET_TLSEXT_HOSTNAME   : constant := 55;
    SSL_CTRL_SET_MIN_PROTO_VERSION : constant := 123;
-   SSL_MODE_PARTIAL_WRITE         : constant := 1;   --  a Send may take a prefix
-   SSL_MODE_MOVING_WRITE_BUFFER   : constant := 2;   --  a repeated Send need not pass the same address
+   SSL_MODE_PARTIAL_WRITE         : constant := 1;
+   SSL_MODE_MOVING_WRITE_BUFFER   : constant := 2;
    SSL_OP_IGNORE_UNEXPECTED_EOF   : constant := 2 ** 7;
    TLS1_2_VERSION                 : constant := 16#0303#;
    TLS1_3_VERSION                 : constant := 16#0304#;
@@ -85,11 +83,9 @@ package body Sparrow.Tls with SPARK_Mode => Off is
    function Version_Number (Version : Protocol_Version) return long is
      (case Version is when Tls_1_2 => TLS1_2_VERSION, when Tls_1_3 => TLS1_3_VERSION);
 
-   --  A file name fit to hand to C.
    function Usable (File : String) return Boolean is
      (File'Length in 1 .. 4096 and then (for all Symbol of File => Symbol /= ASCII.NUL));
 
-   --  Why the library's last call on this thread failed, behind What; its error queue is emptied.
    procedure Describe (What : String; Into : out Failure_Text; Length : out Natural) is
       Code   : constant unsigned_long := ERR_Get_Error;
       Detail : aliased char_array (0 .. 159) := [others => nul];
@@ -108,7 +104,6 @@ package body Sparrow.Tls with SPARK_Mode => Off is
       end;
    end Describe;
 
-   --  What both kinds of context start from; Null_Address with the failure recorded.
    function New_Context (This : in out Context; Method : System.Address; Minimum : Protocol_Version)
                          return System.Address
    is
@@ -131,8 +126,6 @@ package body Sparrow.Tls with SPARK_Mode => Off is
 
       Ignored := SSL_CTX_Ctrl
         (Handle, SSL_CTRL_MODE, SSL_MODE_PARTIAL_WRITE + SSL_MODE_MOVING_WRITE_BUFFER, System.Null_Address);
-      --  A peer that closes the socket without close_notify ends the session like one that sends it. HTTP and
-      --  the Postgres protocol both frame their messages, so a cut stream cannot pass for a whole one.
       Options := SSL_CTX_Set_Options (Handle, SSL_OP_IGNORE_UNEXPECTED_EOF);
       pragma Unreferenced (Ignored, Options);
       return Handle;
@@ -142,7 +135,6 @@ package body Sparrow.Tls with SPARK_Mode => Off is
    -- Open_Server --
    -----------------
 
-   --  ALPN (RFC 7301): the server's protocols in order of preference, in the extension's form.
    Server_Protocols : aliased constant char_array :=
      [char'Val (2), 'h', '2', char'Val (8), 'h', 't', 't', 'p', '/', '1', '.', '1'];
 
@@ -174,7 +166,6 @@ package body Sparrow.Tls with SPARK_Mode => Off is
    procedure SSL_Get0_Alpn_Selected (Session : System.Address; Data : out System.Address; Length : out unsigned)
       with Import, Convention => C, External_Name => "SSL_get0_alpn_selected";
 
-   --  The first of the server's protocols the client offers; without one, the handshake goes on without ALPN.
    function Select_Protocol
      (Session       : System.Address;
       Chosen        : access System.Address;
@@ -297,7 +288,6 @@ package body Sparrow.Tls with SPARK_Mode => Off is
    function Last_Failure (This : Context) return String is (This.Failure (1 .. This.Failure_Length));
    function Last_Failure (This : Session) return String is (This.Failure (1 .. This.Failure_Length));
 
-   --  A new session on Socket, or null with the failure recorded.
    procedure Start (This : in out Session; Using : Context; Socket : Socket_Handle) is
       Handle : constant System.Address := SSL_New (Using.Handle);
    begin
@@ -342,7 +332,6 @@ package body Sparrow.Tls with SPARK_Mode => Off is
          if Using.Verify = Full
            and then (not Named or else SSL_Set1_Host (Handle, Name) /= 1)
          then
-            --  Without a name to hold the certificate to, Full cannot be honoured: refuse, never downgrade.
             Describe ("no usable host name to verify the certificate against", This.Failure, This.Failure_Length);
             SSL_Free (Handle);
             This.Handle := System.Null_Address;
@@ -350,13 +339,12 @@ package body Sparrow.Tls with SPARK_Mode => Off is
          end if;
 
          if Named and then SSL_Ctrl (Handle, SSL_CTRL_SET_TLSEXT_HOSTNAME, 0, Name'Address) /= 1 then
-            ERR_Clear_Error;   --  no SNI: the server answers with its default certificate
+            ERR_Clear_Error;
          end if;
          SSL_Set_Connect_State (Handle);
       end;
    end Start_Client;
 
-   --  What a call that returned Returned (<= 0) means.
    procedure Classify (This : in out Session; Returned : int; What : String; Result : out Outcome) is
       Code : constant int := SSL_Get_Error (This.Handle, Returned);
    begin
@@ -470,7 +458,7 @@ package body Sparrow.Tls with SPARK_Mode => Off is
       ERR_Clear_Error;
       Returned := SSL_Shutdown (This.Handle);
       if Returned >= 0 then
-         Result := Done;   --  our close_notify is out (0), or theirs has also arrived (1)
+         Result := Done;
       else
          Classify (This, Returned, "TLS shutdown failed", Result);
       end if;

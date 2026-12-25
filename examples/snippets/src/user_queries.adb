@@ -14,13 +14,11 @@ package body User_Queries is
    Find_User : aliased constant Statement :=
      Define ("find_user", "SELECT id, name FROM users WHERE email = $1");
 
-   --  Url: "postgresql://app@localhost/app"; add "?sslmode=verify-full"
-   --  for a server on another machine.
    procedure Open (Db : in out Connection; Url : String) is
    begin
       Connect (Db, Url);
       Postgres.Migrations.Apply (Db, Steps);
-      Prepare (Db, Find_User);   --  once per connection
+      Prepare (Db, Find_User);
    end Open;
 
    procedure Print_User (Db : in out Connection; Email : String) is

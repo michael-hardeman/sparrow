@@ -24,7 +24,7 @@ a web server (`sparrow_http`) needs only OpenSSL.
 
 | Crate | Library |
 |---|---|
-| `sparrow_http`, `sparrow_crypto`, `sparrow_jwt`, `sparrow_valkey`, `sparrow_client`, `sparrow_s3`, `sparrow_open_telemetry` | OpenSSL 3.0 or later |
+| `sparrow_http`, `sparrow_crypto`, `sparrow_jwt`, `sparrow_valkey`, `sparrow_client`, `sparrow_s3`, `sparrow_open_telemetry` | OpenSSL 3.0 or later (4.x too) |
 | `sparrow_postgres` | libpq 16 or later |
 | `sparrow_sqlite` | SQLite 3 |
 
@@ -33,11 +33,11 @@ a web server (`sparrow_http`) needs only OpenSSL.
 | Debian, Ubuntu | `sudo apt install libssl-dev libpq-dev libsqlite3-dev` |
 | Fedora | `sudo dnf install openssl-devel libpq-devel sqlite-devel` |
 | Arch | `sudo pacman -S openssl postgresql-libs sqlite` |
-| macOS (Homebrew) | `brew install openssl@3 libpq sqlite` |
+| macOS (Homebrew) | `brew install openssl libpq sqlite` |
 | Windows | Alire installs MSYS2 on first use and offers to install the libraries through it |
 
-Alire may report these as missing on systems whose package names it does not know (macOS, Arch). If they are
-installed, the build still works.
+Alire may report these as missing on systems whose package names it does not know (macOS, Arch) and ask
+whether to go on. If they are installed, answer yes: the build still works.
 
 ## 3. Make a crate
 
@@ -57,10 +57,17 @@ Sparrow uses Ada 2022, which a new crate does not turn on. Add this to `alire.to
 "*".ada_version = "ada2022"
 ```
 
-Then add the web server crate:
+Then add the web server crate. This guide is written for version 2.0.0:
 
 ```sh
-alr with sparrow_http
+alr with "sparrow_http^2.0.0"
+```
+
+To build against Sparrow's main branch instead of a release, clone it and point Alire at the clone:
+
+```sh
+git clone https://github.com/michael-hardeman/sparrow ../sparrow
+alr with sparrow_http --use ../sparrow/sparrow_http
 ```
 
 ## 5. Write the server
@@ -89,7 +96,7 @@ bin/hello
 ```
 
 ```
-2026-11-18T16:45:30.131Z INFO    server started address=127.0.0.1 port=8080 reactors=16 workers=8 ...
+2026-11-18T16:45:30.131Z INFO    server started address=127.0.0.1 port=8080 reactors=16 workers=32 ...
 ```
 
 In another terminal:
@@ -114,6 +121,13 @@ already, and HTTP/2 too once the server has a certificate (see the HTTPS snippet
   uploads and the rest, each compiled as it is shown.
 - [`examples/`](examples): eight complete programs, from a static site to a multiplayer game.
 - Each crate's README (`sparrow_http/README.md` and so on) for the whole of what it does.
+
+Behind a proxy (Caddy, nginx, a load balancer), set `BEHIND_PROXY=on`, or every request seems to come from the
+proxy: `Client_Address`, `Per_Client` rate limits and the access log then use the address the proxy put last in
+`X-Forwarded-For`. Leave it off when clients can reach the server directly, since they could claim any address.
+
+While developing, `Load_Directory (..., Reload => True)` reads templates again for every page (see the templates
+snippet).
 
 Ready for production: build with `alr build --release`, serve HTTPS (see the snippet), and put the secrets
 (`SESSION_SECRET` and the like) in the environment rather than in the source.

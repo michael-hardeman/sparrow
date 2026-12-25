@@ -58,8 +58,9 @@
 <br>
 
 {{#logged_in}}
-<form method="post" action="/boards/{{board_id}}/threads" id="post">
+<form data-work method="post" action="/boards/{{board_id}}/threads" id="post">
   <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+  <input type="hidden" name="work">
   <table border="0" cellpadding="3" cellspacing="1" width="100%" class="forumline">
     <tr><th class="thHead" colspan="2" height="25"><b>Post a new topic</b></th></tr>
     <tr>

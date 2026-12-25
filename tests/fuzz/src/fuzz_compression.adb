@@ -1,13 +1,7 @@
---  gzip compression, and the two headers that decide compression and ranges.
---
---  Properties: whatever the bytes, Sparrow.Gzip's output is a gzip member zlib decodes back to them (with room
---  to spare, and also in a tight buffer when the result fits there); Accept-Encoding and Range values never
---  raise, and a Range part lies inside the representation.
 with Fuzz_Driver; use Fuzz_Driver;
 with Sparrow.Deflate;
 with Sparrow.Gzip;
-with Sparrow.Http.Compression;
-with Sparrow.Http.Ranges; use Sparrow.Http.Ranges;
+with Sparrow.Http; use Sparrow.Http.Ranges;
 with Zlib_Check;
 
 procedure Fuzz_Compression is

@@ -1,14 +1,10 @@
---  What the Windows bodies of Sparrow.IO share: Winsock's calls, constants and error codes. A Descriptor is a
---  SOCKET (every descriptor Sparrow.IO makes on Windows is a socket, the Waker's included).
---
---  UNTESTED: written from the Windows SDK headers, compiled but never run (no Windows machine was at hand).
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 with System;
 
 private package Sparrow.IO.Winsock is
 
-   type Socket_Handle is new Unsigned_64;   --  SOCKET (UINT_PTR) on 64-bit Windows
+   type Socket_Handle is new Unsigned_64;
    Invalid_Socket : constant Socket_Handle := Socket_Handle'Last;
    Socket_Error   : constant := -1;
 
@@ -24,8 +20,8 @@ private package Sparrow.IO.Winsock is
    SOL_SOCKET   : constant := 16#FFFF#;
    SO_SNDTIMEO  : constant := 16#1005#;
    SO_RCVTIMEO  : constant := 16#1006#;
-   SO_EXCLUSIVEADDRUSE : constant := -5;   --  ~SO_REUSEADDR: no other socket may take the port
-   FIONBIO      : constant := -2_147_195_266;   --  0x8004667E as a long
+   SO_EXCLUSIVEADDRUSE : constant := -5;
+   FIONBIO      : constant := -2_147_195_266;
 
    WSAEINTR        : constant := 10_004;
    WSAEACCES       : constant := 10_013;
@@ -41,11 +37,10 @@ private package Sparrow.IO.Winsock is
    WSAETIMEDOUT    : constant := 10_060;
    WSAECONNREFUSED : constant := 10_061;
 
-   --  struct sockaddr_in
    type Socket_Address is record
       Family  : Unsigned_16 := AF_INET;
-      Port    : Unsigned_16 := 0;   --  network byte order
-      Address : Unsigned_32 := 0;   --  network byte order
+      Port    : Unsigned_16 := 0;
+      Address : Unsigned_32 := 0;
       Padding : Unsigned_64 := 0;
    end record with Convention => C;
 
@@ -74,11 +69,9 @@ private package Sparrow.IO.Winsock is
    function WSAGetLastError return int
       with Import, Convention => Stdcall, External_Name => "WSAGetLastError";
 
-   --  The calling thread's last Winsock error as an Error; Kind is never None.
    function Last_Failure return Error;
    function Classify (Code : int) return Error;
 
-   --  Make Socket non-blocking; False when Winsock refused.
    function Set_Non_Blocking (Socket : Socket_Handle) return Boolean;
 
    function Swap_Bytes (Value : Unsigned_32) return Unsigned_32 is

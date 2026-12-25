@@ -1,9 +1,5 @@
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Log;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.Http.Spans;
 
 package body Telemetry_Test_Handlers is
 

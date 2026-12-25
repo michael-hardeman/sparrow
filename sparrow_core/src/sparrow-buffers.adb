@@ -73,7 +73,6 @@ package body Sparrow.Buffers with SPARK_Mode is
    -- Grow --
    ----------
 
-   --  A larger block holding the content: at least Needed bytes, doubling from the current capacity.
    procedure Grow (This : in out Buffer; Needed : Positive)
    with
      Pre  => Valid (This) and then Needed <= Max_Capacity and then Needed > Capacity (This),
@@ -196,7 +195,6 @@ package body Sparrow.Buffers with SPARK_Mode is
    -- Append_Exactly --
    --------------------
 
-   --  Bytes all at once, or none and Overflowed.
    procedure Append_Exactly (To : in out Buffer; Bytes : String)
       with Inline,
            Pre  => Valid (To) and then Bytes'Length in 1 .. 8,

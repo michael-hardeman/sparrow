@@ -5,14 +5,11 @@ with Checks; use Checks;
 with Sparrow.Client;
 with Sparrow.S3; use Sparrow.S3; use Sparrow.S3.Signatures;
 
---  Signature V4 against AWS's own examples, then against the MinIO that s3_server.sh starts (skipped when
---  nothing listens on localhost:19000).
 procedure S3_Tests is
    use Sparrow;
 
    LF : constant Character := ASCII.LF;
 
-   --  From AWS's Signature V4 documentation for S3 ("Examples of the complete Version 4 signing process").
    Example_Secret : constant String := "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
    Empty_Hash     : constant String := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
@@ -54,7 +51,6 @@ procedure S3_Tests is
    Store : constant Bucket :=
      Bucket_At ("http://localhost:19000", "us-east-1", "sparrow", "sparrow-test", "sparrow-test-secret");
 
-   --  Whether Action raises S3_Error with a message starting with Code.
    function Refused (Code : String; Action : access procedure) return Boolean is
    begin
       Action.all;
@@ -126,7 +122,6 @@ begin
       Check (Refused ("NoSuchBucket", Wrong_Bucket'Access), "a missing bucket: NoSuchBucket");
    end;
 
-   --  Presigned URLs, used without the keys.
    declare
       Answer : Client.Response;
       Url    : constant String := Presigned_Get (Store, "hello.txt", Lifetime => 60);

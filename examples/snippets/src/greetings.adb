@@ -1,11 +1,9 @@
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests; use Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
+use Sparrow.Http.Requests;
 
 package body Greetings is
 
-   --  GET /hello/ada?greeting=Hi  ->  "Hi, ada!"
    procedure Greet
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -16,7 +14,6 @@ package body Greetings is
       Responses.Send (Response, OK, Greeting & ", " & Name & "!");
    end Greet;
 
-   --  GET /items/42  ->  "item 42", or 404 for anything but a number
    procedure Show_Item
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -33,7 +30,6 @@ package body Greetings is
    procedure Register (Routes : in out Router) is
    begin
       Add (Routes, Get, "/hello/:name", Greet'Access);
-      --  On_Reactor: it never blocks, so it need not wait for a worker
       Add (Routes, Get, "/items/:id", Show_Item'Access, Run => On_Reactor);
    end Register;
 

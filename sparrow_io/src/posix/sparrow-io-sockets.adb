@@ -1,13 +1,14 @@
---  Sockets over the POSIX calls; what differs between systems is in Sparrow.IO.Platform.
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 with Sparrow.IO.Platform; use Sparrow.IO.Platform;
-with Sparrow.IO.Addresses; use Sparrow.IO.Addresses;
 with Sparrow.IO.Posix; use Sparrow.IO.Posix;
 with Sparrow.IO.Socket_Storage;
 with System;
 
-package body Sparrow.IO.Sockets with SPARK_Mode => Off is
+separate (Sparrow.IO)
+package body Sockets with SPARK_Mode => Off is
+
+   use Addresses;
 
    AF_UNSPEC    : constant := 0;
    SOCK_STREAM  : constant := 1;
@@ -28,7 +29,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
    function C_Connect (Socket : int; Address : System.Address; Length : unsigned) return int
       with Import, Convention => C, External_Name => "connect";
 
-   --  struct iovec, the same everywhere
    type IO_Vector is record
       Base   : System.Address;
       Length : size_t;
@@ -44,7 +44,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
    procedure C_Freeaddrinfo (Result : Address_Info_Access)
       with Import, Convention => C, External_Name => "freeaddrinfo";
 
-   --  A socket address as the system takes it.
    type Raw_Address is record
       Bytes  : aliased Socket_Storage.Storage := [others => 0];
       Length : aliased unsigned := Socket_Storage.Storage'Length;
@@ -63,7 +62,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
    function Family_Code (Address : IP_Address) return int is
      (int (Socket_Storage.Family_Code (Address, Storage_Layout)));
 
-   --  An option the kernel refuses only costs performance.
    procedure Enable (Socket : int; Level, Name : int) is
       Enabled : aliased int := 1;
    begin
@@ -74,11 +72,10 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
 
    procedure Close_Quietly (Socket : int) is begin
       if C_Close (Socket) /= 0 then
-         null;   --  the descriptor is released even when close reports an error
+         null;
       end if;
    end Close_Quietly;
 
-   --  A failure that is never None: an error reported with errno 0 is still an error.
    function Failed return Error is
       Result : Error := Last_Failure;
    begin
@@ -128,7 +125,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
             begin
                Where (Given'Range) := Given;
                Socket_Storage.Decode (Where, Storage_Layout, Decoded, Port, Found);
-               --  The system lists an address once per protocol it serves: keep each once.
                if Found and then (for all Index in 1 .. Count => Addresses (Addresses'First - 1 + Index) /= Decoded)
                then
                   Count                                   := Count + 1;
@@ -170,7 +166,7 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
       Listener := No_Descriptor;
       if Socket < 0 then
          Failure := Failed;
-         if Address = Any_IPv6 then   --  no IPv6 here: every IPv4 interface, then
+         if Address = Any_IPv6 then
             Open_Listener (Any_IPv4, Port, Listener, Failure, Share_Port, Backlog);
          end if;
          return;
@@ -180,12 +176,12 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
       if Share_Port and then Balances_Ports then
          Enable (Socket, SOL_SOCKET, SO_SHARE_PORT);
       end if;
-      if Address = Any_IPv6 then   --  dual stack: IPv4 clients too, whatever the system's default
+      if Address = Any_IPv6 then
          declare
             Off : aliased int := 0;
          begin
             if C_Setsockopt (Socket, IPPROTO_IPV6, IPV6_V6ONLY, Off'Address, unsigned (int'Size / 8)) /= 0 then
-               null;   --  then IPv6 clients only
+               null;
             end if;
          end;
       end if;
@@ -244,8 +240,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
    -- Connect --
    -------------
 
-   --  struct timeval. macOS has a 32-bit tv_usec, but the field after it is padding and these platforms are
-   --  little-endian, so writing 64 bits sets it alike.
    type Time_Value is record
       Seconds      : long;
       Microseconds : long;
@@ -257,7 +251,7 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
       if C_Setsockopt (Socket, SOL_SOCKET, SO_RCVTIMEO, Bound'Address, Time_Value'Size / 8) /= 0
         or else C_Setsockopt (Socket, SOL_SOCKET, SO_SNDTIMEO, Bound'Address, Time_Value'Size / 8) /= 0
       then
-         null;   --  unbounded waits, then
+         null;
       end if;
    end Bound_Waits;
 
@@ -285,7 +279,7 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
          return;
       end if;
 
-      if Timeout > 0 then   --  the send bound also bounds connect
+      if Timeout > 0 then
          Bound_Waits (Opened, Timeout);
       end if;
 
@@ -300,7 +294,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
       Failure := No_Error;
    end Connect;
 
-   --  A count the kernel returned, as the specs promise it: within Limit, or -1 with the failure.
    procedure Report (Got : long; Limit : Natural; Count : out Integer; Failure : out Error) is begin
       if Got < 0 or else Got > long (Limit) then
          Count   := -1;
@@ -316,7 +309,6 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
    end Receive;
 
    procedure Send (Socket : Descriptor; From : String; Count : out Integer; Failure : out Error) is begin
-      --  write, not send: SIGPIPE is ignored (Prepare_Networking), so no flag is needed to keep it away.
       Report (C_Write (int (Socket), From (From'First)'Address, size_t (From'Length)), From'Length, Count, Failure);
    end Send;
 
@@ -330,4 +322,4 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
               Head'Length + Content'Length, Count, Failure);
    end Send_Pair;
 
-end Sparrow.IO.Sockets;
+end Sockets;

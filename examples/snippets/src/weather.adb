@@ -1,5 +1,4 @@
 with Sparrow.Client; use Sparrow.Client;
-with Sparrow.Http.Log;
 
 package body Weather is
 
@@ -9,7 +8,6 @@ package body Weather is
         "https://weather.example/v1/forecast?city=" & Url_Encode (City);
       Answer : Sparrow.Client.Response;
    begin
-      --  Trace_Headers carries the request's trace on to the other service.
       Get (Url, Answer,
            Headers => "Accept: application/json" & ASCII.LF
                       & Sparrow.Http.Log.Trace_Headers (Request));

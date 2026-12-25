@@ -1,4 +1,3 @@
---  The calls every POSIX body of Sparrow.IO makes, and errno. Platform says what differs between systems.
 with Interfaces.C; use Interfaces.C;
 with System;
 
@@ -6,7 +5,6 @@ private package Sparrow.IO.Posix is
 
    function Last_Errno return int;
 
-   --  The calling thread's errno as an Error; Kind is never None (a failure with errno 0 is Other).
    function Last_Failure return Error;
    function Classify (Code : int) return Error;
 
@@ -25,8 +23,6 @@ private package Sparrow.IO.Posix is
    SIGPIPE : constant := 13;
    SIGTERM : constant := 15;
 
-   --  Make File non-blocking (when asked) and close-on-exec; on macOS also keep a closed peer from raising
-   --  SIGPIPE. False when the system refused.
    function Prepare_Descriptor (File : int; Non_Blocking : Boolean) return Boolean;
 
 end Sparrow.IO.Posix;

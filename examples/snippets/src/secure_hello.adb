@@ -1,7 +1,6 @@
 with Greetings;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
-with Sparrow.Http.Servers;
+use Sparrow.Http.Routers;
 with Sparrow.Tls;
 
 procedure Secure_Hello is

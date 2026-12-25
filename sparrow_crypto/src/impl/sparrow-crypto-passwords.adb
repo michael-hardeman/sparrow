@@ -20,7 +20,6 @@ package body Passwords with SPARK_Mode is
          when 2 => ",p=",
          when 3 => "$");
 
-   --  Standard Base64 without padding, as the PHC format writes it.
    function Unpadded (Data : String) return String with SPARK_Mode => Off is
       Text : constant String := Base64.Encode (Data, Base64.Standard);
       Last : Natural := Text'Last;
@@ -100,7 +99,6 @@ package body Passwords with SPARK_Mode is
       Next := Stored'First + Prefix_Of (Kind)'Length;
       pragma Assert (Next in Stored'First .. Stored'Last + 1);
 
-      --  Three numbers, each followed by its separator.
       for Index in Values'Range loop
          pragma Loop_Invariant (Next in Stored'First .. Stored'Last + 1);
          declare

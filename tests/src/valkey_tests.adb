@@ -4,17 +4,12 @@ with Ada.Text_IO;
 with Checks; use Checks;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Encoding;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.Http.Sessions;
-with Sparrow.IO.Process;
+with Sparrow.Http;
+with Sparrow.IO;
 with Sparrow.Times;
 with Sparrow.Valkey; use Sparrow.Valkey;
-with Sparrow.Http.Limits;
 with Sparrow.Valkey_Protocol; use Sparrow.Valkey_Protocol;
 
---  The protocol on its own, then against the server valkey_server.sh starts (skipped when nothing listens on
---  localhost:16379).
 procedure Valkey_Tests is
    use Sparrow;
 
@@ -87,7 +82,6 @@ procedure Valkey_Tests is
              "malformed server URLs are refused");
    end Url_Tests;
 
-   --  Whether connecting to Url fails with a message that holds Expected.
    function Connect_Refused (Url : String; Expected : String; Trust_File : String := "") return Boolean is
       Link : Connection;
    begin
@@ -138,7 +132,6 @@ begin
    Check (Connect_Refused ("valkeys://:" & Password & "@localhost:16380", "certificate"),
           "TLS: a certificate the system does not trust is refused");
 
-   --  The everyday commands.
    Delete (Link, "greeting");
    Check (Get (Link, "greeting", Default => "none") = "none" and then not Exists (Link, "greeting"),
           "a missing key gives the default");
@@ -170,7 +163,6 @@ begin
          Check (Is_Connected (Link), "a refused helper command raises Command_Error");
    end;
 
-   --  A counter for a window, and setting only what is absent.
    Delete (Link, "window");
    Check (Increment (Link, "window", Lifetime => 100) = 1, "a window counter starts");
    Start (Link, "EXPIRE"); Add (Link, "window"); Add (Link, 30);
@@ -191,7 +183,6 @@ begin
    Check (not Set_If_Absent (Link, "once", "second") and then Get (Link, "once") = "first",
           "not set when present");
 
-   --  Any command, pipelined.
    Delete (Link, "list");
    for Position in 1 .. 1_000 loop
       Start (Link, "RPUSH"); Add (Link, "list"); Add (Link, Long_Long_Integer (Position));
@@ -229,7 +220,6 @@ begin
    Read_Reply (Link, Answer);
    Check (Kind (Answer) = Status and then Text (Link, Answer) = "PONG", "the connection goes on after a refusal");
 
-   --  TLS, with the test certificate trusted, on database 2.
    declare
       Safe : Connection;
    begin
@@ -244,7 +234,6 @@ begin
          Check (False, "TLS: " & Ada.Exceptions.Exception_Message (Problem));
    end;
 
-   --  The server ends the connection: Connection_Error, and the connection is closed.
    declare
       Victim : Connection;
    begin
@@ -263,7 +252,6 @@ begin
    end;
    Check (Is_Connected (Link), "the connection that killed the others lives");
 
-   --  Sessions kept in Valkey.
    declare
       package Requests renames Sparrow.Http.Requests;
       package Responses renames Sparrow.Http.Responses;
@@ -287,7 +275,6 @@ begin
          return Kept.Load (Request);
       end Loaded;
 
-      --  Saves Session; the id the cookie carries.
       function Saved (Session : in out Sessions.Session) return String is
          Response : Responses.Response;
          Head     : Buffer;
@@ -339,7 +326,6 @@ begin
          Free (Id);
       end;
 
-      --  Valkey restarts under the table: the next call connects again.
       Start (Link, "CLIENT"); Add (Link, "KILL"); Add (Link, "SKIPME"); Add (Link, "yes");
       Add (Link, "TYPE"); Add (Link, "normal");
       Read_Reply (Link, Answer);
@@ -347,7 +333,6 @@ begin
       Check (Table.Read ("e") = "data e", "the table connects again after losing its connections");
       Table.Delete ("e");
 
-      --  Many tasks at once share the table's two connections.
       declare
          task type Visitor is
             entry Visit (Number : Positive);
@@ -385,7 +370,6 @@ begin
       Free (Bytes);
    end;
 
-   --  Rate limits counted in Valkey: two limits of the same name stand for two servers.
    declare
       package Limits renames Sparrow.Http.Limits;
       First_Server  : constant Limits.Limit :=

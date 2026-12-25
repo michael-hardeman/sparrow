@@ -1,7 +1,5 @@
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Streams;
-with Sparrow.Http.Websockets;
 
 package body Chat is
 
@@ -33,7 +31,6 @@ package body Chat is
       Context : Handler_Context) is
    begin
       if not Binary then
-         --  The server has checked that a text message is UTF-8.
          Streams.Send (Everyone, UTF8_String (Message));
       end if;
    end On_Message;
@@ -45,7 +42,6 @@ package body Chat is
 
    procedure Register (Routes : in out Router) is
    begin
-      --  In the browser: new WebSocket("ws://localhost:8080/chat")
       Add (Routes, Get, "/chat", Websockets.Serve (new Room));
    end Register;
 

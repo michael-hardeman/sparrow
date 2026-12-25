@@ -2,7 +2,7 @@
 
 A small web stack for Ada on Linux, macOS and Windows, as a set of Alire crates. Needs:
 - GNAT 13 or later.
-- OpenSSL 3.0 or later. Password hashes are Argon2id from 3.2, and scrypt before it.
+- OpenSSL 3.0 or later, 4.x included. Password hashes are Argon2id from 3.2, and scrypt before it.
 - libpq 16 or later, for `sparrow_postgres`.
 - libsqlite3, for `sparrow_sqlite`.
 - Valkey 7.2 or later (or Redis 7), when `sparrow_valkey` is used.
@@ -24,7 +24,7 @@ The crates come in two groups.
 | [`sparrow_sqlite`](sparrow_sqlite) | Thin SQLite binding: rows by name, migrations | core |
 | [`sparrow_postgres`](sparrow_postgres) | PostgreSQL client over libpq: one-call queries, rows by name, pipelines, migrations | core |
 | [`sparrow_client`](sparrow_client) | Outbound HTTP/1.1 and HTTPS, for calling other services | core, io, crypto |
-| [`sparrow_crypto`](sparrow_crypto) | OpenSSL bindings: hashes, HMAC, KDFs, Argon2id passwords, AEAD, Ed25519, randomness, TLS | core |
+| [`sparrow_crypto`](sparrow_crypto) | OpenSSL bindings: hashes, HMAC, KDFs, Argon2id passwords, AEAD, Ed25519, randomness, TLS, proof-of-work challenges | core |
 | [`sparrow_jwt`](sparrow_jwt) | JSON Web Tokens: HS256, and RS256, ES256 and EdDSA with keys from a JWKS | core, crypto, json |
 | [`sparrow_s3`](sparrow_s3) | S3 and compatible object stores: put, get, delete, presigned URLs | core, crypto, client |
 | [`sparrow_valkey`](sparrow_valkey) | Valkey and Redis client; sessions and rate limits shared by every server | core, io, crypto |
@@ -53,7 +53,7 @@ SPARK code. The FreeBSD body of `sparrow_io` compiles but has never run.
 | `static_site` | A static web server: one route, `Sparrow.Http.Static` |
 | `todo_app` | Server-rendered Mustache templates with htmx, SQLite, static assets |
 | `blob_game` | Gobble, a real-time multiplayer blob arena with bots: a protected world pushed to every player over a WebSocket, a canvas client |
-| `forum` | A phpBB 2-style bulletin board that takes phpBB 2 style folders: sealed-cookie sessions, CSRF tokens, Argon2id, live updates over Server-Sent Events |
+| `forum` | A phpBB 2-style bulletin board that takes phpBB 2 style folders: sealed-cookie sessions, CSRF tokens, Argon2id, proof-of-work spam checks, live updates over Server-Sent Events |
 | `file_drop` | Drag-and-drop uploads streamed to disk, or straight to S3 with presigned URLs; live list over Server-Sent Events |
 | `notes_api`, `token_issuer` | A JSON API over PostgreSQL that trusts EdDSA tokens from another service's JWKS |
 

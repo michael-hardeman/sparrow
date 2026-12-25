@@ -2,8 +2,6 @@ with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Sparrow.Chunked;
 with Sparrow.Encoding; use Sparrow.Encoding;
 with Sparrow.IO; use Sparrow.IO;
-with Sparrow.IO.Process;
-with Sparrow.IO.Sockets;
 with Sparrow.Times; use Sparrow.Times;
 with Sparrow.Tls;
 
@@ -20,7 +18,6 @@ package body Sparrow.Client is
    Read_Size       : constant := 16_384;
    Max_Addresses   : constant := 8;
 
-   --  The system's trust store, opened at the first https request without a Trust_File and shared after.
    System_Trust : Tls.Context;
 
    protected Trust_Opening is
@@ -36,9 +33,6 @@ package body Sparrow.Client is
       end Open;
    end Trust_Opening;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  the request
-
    function Is_Token (Symbol : Character) return Boolean is
      (Symbol in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9'
               | '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' | '^' | '_' | '`' | '|' | '~');
@@ -46,7 +40,6 @@ package body Sparrow.Client is
    function Is_Field_Text (Text : String) return Boolean is
      (for all Symbol of Text => (Symbol >= ' ' or else Symbol = ASCII.HT) and then Symbol /= Character'Val (127));
 
-   --  The caller's header lines, each checked and ended by CRLF.
    function Checked_Headers (Headers : String) return String is
       Result : Unbounded_String;
       Next   : Positive := Headers'First;
@@ -112,14 +105,13 @@ package body Sparrow.Client is
       return Text (Text'First + 1 .. Text'Last);
    end Image;
 
-   --  Where a request goes.
    type Destination is record
       Secure : Boolean;
-      Host   : Unbounded_String;   --  without brackets
+      Host   : Unbounded_String;
       Port   : Client_Wire.Port_Number;
-      Target : Unbounded_String;   --  from its '/'
-      Origin : Unbounded_String;   --  "https://host:port", to compare redirects with
-      Header : Unbounded_String;   --  the value of Host
+      Target : Unbounded_String;
+      Origin : Unbounded_String;
+      Header : Unbounded_String;
    end record;
 
    function Destination_Of (Url : String) return Destination is
@@ -151,14 +143,13 @@ package body Sparrow.Client is
       end;
    end Destination_Of;
 
-   --  A redirect's Location, against the URL it answered. Dot segments are left to the server.
    function Resolve (Location : String; Base : Destination) return String is
       Scheme    : constant String := (if Base.Secure then "https:" else "http:");
       Origin    : constant String := Scheme & "//" & To_String (Base.Header);
       Target    : constant String := To_String (Base.Target);
-      Path_Last : Natural := Target'Last;   --  before the query
-      Slash     : Natural := Target'First;  --  the path's last '/'
-      Colon     : Natural := 0;             --  the end of Location's scheme, if it has one
+      Path_Last : Natural := Target'Last;
+      Slash     : Natural := Target'First;
+      Colon     : Natural := 0;
    begin
       for Index in Target'Range loop
          if Target (Index) = '?' then
@@ -192,9 +183,6 @@ package body Sparrow.Client is
       end if;
    end Resolve;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  the connection
-
    type Connection is limited record
       Socket  : Descriptor := No_Descriptor;
       Secure  : Boolean := False;
@@ -211,7 +199,6 @@ package body Sparrow.Client is
       end if;
    end Close;
 
-   --  The time left before Deadline, at least 1 ms; Request_Error when it has passed.
    function Time_Left (Deadline : Milliseconds; What : String) return Milliseconds is
       Now : Milliseconds;
    begin
@@ -311,7 +298,6 @@ package body Sparrow.Client is
       end loop;
    end Write;
 
-   --  At least one more byte into Input; False at the end of the stream.
    function Read_More (This : in out Connection; Input : in out Buffer; Deadline : Milliseconds) return Boolean is
    begin
       IO.Sockets.Set_Timeout (This.Socket, Time_Left (Deadline, "waiting for the answer"));
@@ -363,9 +349,6 @@ package body Sparrow.Client is
       end loop;
    end Read_More;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  one exchange
-
    procedure Exchange
      (Method   : String;
       Where    : Destination;
@@ -386,7 +369,6 @@ package body Sparrow.Client is
       Open (Link, Where, Trust, Using, Deadline);
       Write (Link, Request, Deadline);
 
-      --  The head, after any interim (1xx) ones.
       loop
          Head := Client_Wire.Parse_Head (Content (Input), Method = "HEAD", Max_Head_Length);
          case Head.Outcome is
@@ -443,7 +425,6 @@ package body Sparrow.Client is
 
          when Client_Wire.Chunks =>
             declare
-               --  Framing bounds the work, not the memory: even chunks of one byte stay under it.
                Framing  : constant Natural :=
                  Natural (Long_Long_Integer'Min (8 * Long_Long_Integer (Using.Max_Response) + 65_536,
                                                  Long_Long_Integer (Natural'Last)));
@@ -482,8 +463,6 @@ package body Sparrow.Client is
          Close (Link);
          raise;
    end Exchange;
-
-   ---------------------------------------------------------------------------------------------------------------
 
    function Status (This : Response) return Natural is (This.Status);
    function Version (This : Response) return Natural is (This.Version);

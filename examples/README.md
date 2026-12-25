@@ -12,6 +12,10 @@ Every request is logged on standard error with its request id (also sent back as
 path, status, size, time and client. `LOG_FORMAT=json` for log collectors, `LOG_LEVEL=debug|info|warning|error`,
 `ACCESS_LOG=off` to keep only what the program itself logs.
 
+`SITE_ROOT` names another folder to serve in place of an example's `public`: `SITE_ROOT=/srv/www bin/static_site`.
+`RELOAD_TEMPLATES=on` makes `todo_app` and `forum` read their templates again for every page, to edit them
+without a restart.
+
 ## `snippets/`: the code of the guides
 
 `SNIPPETS.md` and `GETTING_STARTED.md` (at the top of the repository) are generated: every piece of code they
@@ -43,8 +47,7 @@ Routers.Add (Routes, Get, "/*file", Static.Folder (Site_Root, Max_Age => 60));
 ```
 
 Media types from extensions, `ETag` and `Last-Modified` with 304 answers, `index.html` for folders, and a
-redirect from `/about` to `/about/`. Paths that leave the folder and hidden files are 404. `SITE_ROOT` serves
-another folder.
+redirect from `/about` to `/about/`. Paths that leave the folder and hidden files are 404.
 
 ## `rest_service`: a JSON API
 
@@ -93,7 +96,8 @@ where its pointer is about 20 times a second and draws what is pushed, easing be
 [forum](forum): a bulletin board in the manner of phpBB 2. Forums sit in categories. Each forum lists its
 topics with reply and view counts and the last post. Topics show their posts 15 to a page, each beside its
 author's rank, joining date and post count. Posts take BBCode (`[b] [i] [u] [quote] [code] [url]`) and can
-be quoted. There is a memberlist. Everything is plain HTML forms, with no framework on the client.
+be quoted. There is a memberlist. Everything is plain HTML forms, with no framework on the client: two
+small scripts add live updates and the spam check.
 
 - The pages use phpBB 2's table layout, CSS class names and image names. Any phpBB 2 style folder can dress
   them: `FORUM_STYLE=path/to/subSilver bin/forum`. The pages link the style's stylesheet, named after the
@@ -112,12 +116,18 @@ be quoted. There is a memberlist. Everything is plain HTML forms, with no framew
   warning (many from one client is someone guessing). `LOG_FORMAT=json bin/forum` for log-collector output.
 - Logging in and registering are rate limited (`Sparrow.Http.Limits`): five tries per client, then one every
   ten seconds; past that, 429.
+- Registering, starting a topic and replying cost a proof of work (`Sparrow.Proof_Of_Work`): on submit,
+  [forum/public/work.js](forum/public/work.js) fetches a signed challenge from `/challenge` and searches for a
+  nonce whose SHA-256 starts with 18 zero bits (a fraction of a second for a person, a bill per post for a
+  spammer). The server checks it with one hash and accepts each solution once. Without JavaScript these forms
+  are refused.
 
 `SESSION_SECRET` (32 bytes or more) keeps people logged in across restarts; without it a random one is drawn
 and the server says so. To change it without logging everyone out, set the old one as
 `SESSION_SECRET_PREVIOUS` for a while. `DATABASE` names the SQLite file (default `forum.db`). With
 `VALKEY_URL` set (`valkey://:password@host:6379`), sessions live in Valkey instead of the cookie, and the
-login limit counts there too, so several forum servers share both.
+login limit and the spent proofs of work are counted there too, so several forum servers share them. Servers
+that share proofs of work also need the same `SESSION_SECRET`, which signs the challenges.
 
 ## `file_drop`: big uploads, to disk or to S3
 

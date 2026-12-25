@@ -69,7 +69,7 @@ package body Libcrypto with SPARK_Mode => Off is
       Kdf : constant Address := EVP_KDF_fetch (Null_Address, Name'Address, Null_Address);
    begin
       if Kdf = Null_Address then
-         ERR_clear_error;   --  the failed fetch queued an error
+         ERR_clear_error;
          return False;
       end if;
       EVP_KDF_free (Kdf);
@@ -86,7 +86,7 @@ package body Libcrypto with SPARK_Mode => Off is
          Fail ("EVP_KDF_fetch " & Name (Name'First .. Name'Last - 1));
       end if;
       Context := EVP_KDF_CTX_new (Kdf);
-      EVP_KDF_free (Kdf);   --  the context holds its own reference
+      EVP_KDF_free (Kdf);
       if Context = Null_Address then
          Fail ("EVP_KDF_CTX_new");
       end if;

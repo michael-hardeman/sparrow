@@ -4,9 +4,9 @@ with Sparrow.IO.Posix; use Sparrow.IO.Posix;
 with Sparrow_Io_Config;
 with System;
 
-package body Sparrow.IO.Events with SPARK_Mode => Off is
+separate (Sparrow.IO)
+package body Events with SPARK_Mode => Off is
 
-   --  epoll keeps the watch list itself.
    type Watch_List is null record;
 
    EPOLLIN       : constant := 16#001#;
@@ -22,9 +22,6 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
    EFD_NONBLOCK  : constant := 8#4000#;
    EFD_CLOEXEC   : constant := 8#2000000#;
 
-   --  struct epoll_event is { uint32 events; uint64 data; }: packed into 12 bytes on x86-64, 16 bytes with the
-   --  data aligned everywhere else. Both are handled as 32-bit words: the events word, then the data's low
-   --  word (little-endian) at Data_Word, which is where a descriptor goes.
    Packed    : constant Boolean := Sparrow_Io_Config.Alire_Host_Arch = "x86_64";
    Stride    : constant Positive := (if Packed then 3 else 4);
    Data_Word : constant Positive := (if Packed then 1 else 2);
@@ -82,7 +79,7 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
         or (if Wanted.Readable then EPOLLIN else 0) or (if Wanted.Writable then EPOLLOUT else 0);
       Event (Data_Word) := Unsigned_32 (Item);
       if C_Epoll_Ctl (int (This.Handle), Operation, int (Item), Event'Address) /= 0 then
-         null;   --  a descriptor that cannot be watched is never reported; its owner times it out
+         null;
       end if;
    end Control;
 
@@ -120,7 +117,7 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
         (if Timeout < 0 then -1 else int (Milliseconds'Min (Timeout, Milliseconds (int'Last))));
       Got  : constant int := C_Epoll_Wait (int (This.Handle), Raw'Address, int (Into'Length), Wait_For);
    begin
-      Count := (if Got < 0 then 0 else Natural'Min (Natural (Got), Into'Length));   --  EINTR: an empty round
+      Count := (if Got < 0 then 0 else Natural'Min (Natural (Got), Into'Length));
       for Index in 0 .. Count - 1 loop
          declare
             Mask : constant Unsigned_32 := Raw (Index * Stride);
@@ -163,13 +160,12 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       This.Write_End := No_Descriptor;
    end Close;
 
-   --  One write of an eventfd increment; all it needs is the descriptor, so a signal handler can call it.
    procedure Raise_Counter (File : int) is
       One     : aliased Unsigned_64 := 1;
       Written : long;
    begin
       Written := C_Write (File, One'Address, 8);
-      pragma Unreferenced (Written);   --  a full counter is already signalled
+      pragma Unreferenced (Written);
    end Raise_Counter;
 
    ------------
@@ -189,7 +185,7 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       Got   : long;
    begin
       Got := C_Read (int (This.Read_End), Value'Address, 8);
-      pragma Unreferenced (Got);   --  nothing to read: already drained
+      pragma Unreferenced (Got);
    end Drain;
 
    ---------------------------
@@ -198,7 +194,6 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
 
    Termination_File : int := -1 with Atomic;
 
-   --  Runs as a signal handler: one write, which is async-signal-safe.
    procedure On_Termination (Signal_Number : int) with Convention => C;
 
    procedure On_Termination (Signal_Number : int) is
@@ -219,4 +214,4 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       pragma Unreferenced (Old_Interrupt, Old_Terminate);
    end Signal_On_Termination;
 
-end Sparrow.IO.Events;
+end Events;

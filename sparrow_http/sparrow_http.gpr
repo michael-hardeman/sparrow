@@ -8,7 +8,7 @@ project Sparrow_Http is
    for Library_Name use "Sparrow_Http";
    for Library_Version use Project'Library_Name & ".so." & Sparrow_Http_Config.Crate_Version;
 
-   for Source_Dirs use ("src/", "config/");
+   for Source_Dirs use ("src/", "src/impl", "config/");
    for Object_Dir use "obj/" & Sparrow_Http_Config.Build_Profile;
    for Create_Missing_Dirs use "True";
    for Library_Dir use "lib";

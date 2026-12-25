@@ -1,20 +1,16 @@
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests; use Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.Http.Sessions; use Sparrow.Http.Sessions;
-with Sparrow.IO.Process;
+use Sparrow.Http.Requests;
+use Sparrow.Http.Sessions;
+with Sparrow.IO;
 
 package body Accounts is
 
-   --  SESSION_SECRET: 32 random bytes or more (openssl rand -base64 48).
-   --  Without it, sessions last until the program restarts.
    Visitors : constant Store :=
      Cookie_Store
        (Secret => Sparrow.IO.Process.Environment
                     ("SESSION_SECRET", Default => Random_Secret));
 
-   --  Look the user up in your database, and check with Password_Hashes.
    function Password_Is_Right (Email, Password : String) return Boolean is
      (Email /= "" and then Password /= "");
 
@@ -30,7 +26,7 @@ package body Accounts is
          & "<input name=email> <input name=password type=password>"
          & "<button>Log in</button></form>",
          Media_Type => Text_Html);
-      Visitors.Save (Session, Response);   --  the cookie, when it changed
+      Visitors.Save (Session, Response);
    end Show_Login;
 
    procedure Log_In
@@ -48,7 +44,7 @@ package body Accounts is
          Responses.Redirect (Response, "/login");
          return;
       end if;
-      Renew (Session);   --  a new CSRF token at every login
+      Renew (Session);
       Set (Session, "user", Form_Text (Request, "email"));
       Visitors.Save (Session, Response);
       Responses.Redirect (Response, "/me");

@@ -2,11 +2,6 @@ with Sparrow; use Sparrow;
 with Ada.Containers.Indefinite_Ordered_Maps;
 with Ada.Directories;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
-with Sparrow.Http.Event_Streams;
-with Sparrow.Http.Multipart;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.Http.Streams;
 with Sparrow.Json; use Sparrow.Json; use Sparrow.Json.Builders;
 with Sparrow.Logs;
 with Sparrow.S3;
@@ -21,9 +16,6 @@ package body Drop_Api is
    In_Bucket   : Boolean := False;
 
    function Key_Of (Name : String) return String is ("drop/" & Name);
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  the list of files, shared by every task
 
    package Size_Maps is new Ada.Containers.Indefinite_Ordered_Maps (String, Long_Long_Integer);
 
@@ -47,18 +39,12 @@ package body Drop_Api is
       function Files return Size_Maps.Map is (Sizes);
    end Catalog;
 
-   --  Pages with an event stream open, told when the list changes.
    Watchers : Sparrow.Http.Streams.Group (Capacity => 256);
 
    procedure Changed is begin
       Sparrow.Http.Event_Streams.Send (Watchers, "", Name => "changed");
    end Changed;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  names
-
-   --  A name safe in a path, a URL and an S3 key, from what the client called the file: letters, digits, '.',
-   --  '-' and '_' kept, anything else '_', no leading '.', at most 100 bytes.
    function Safe_Name (Given : String) return String is
       Result : String (1 .. Natural'Min (Given'Length, 100));
    begin
@@ -77,7 +63,6 @@ package body Drop_Api is
       return Result;
    end Safe_Name;
 
-   --  Name, or "2-name", "3-name" ... when it is taken.
    function Free_Name (Name : String) return String is
    begin
       if not Catalog.Has (Name) then
@@ -95,9 +80,6 @@ package body Drop_Api is
       end loop;
       raise Constraint_Error with "too many files named " & Name;
    end Free_Name;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  set-up
 
    procedure Use_Folder (Folder : String) is
       use Ada.Directories;
@@ -122,9 +104,6 @@ package body Drop_Api is
    end Use_Bucket;
 
    function Uses_Bucket return Boolean is (In_Bucket);
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  answers
 
    procedure Send_Error (Response : in out Http_Response; Status : Status_Code; Message : UTF8_String) is
       Json : Builder (Response.Content'Access);
@@ -153,7 +132,6 @@ package body Drop_Api is
       Json.End_Object;
    end Send_List;
 
-   --  Whether a write may go ahead: the header a cross-site form cannot send, and the right mode.
    function Allowed (Request : Http_Request; Response : in out Http_Response; Bucket : Boolean) return Boolean is
    begin
       if Requests.Header (Request, "X-Requested-With") = "" then
@@ -166,9 +144,6 @@ package body Drop_Api is
       end if;
       return True;
    end Allowed;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  routes
 
    procedure List (Request : Http_Request; Response : in out Http_Response) is
       pragma Unreferenced (Request);
@@ -184,7 +159,6 @@ package body Drop_Api is
       if not Allowed (Request, Response, Bucket => False) then
          return;
       end if;
-      --  File parts go to .incoming as they arrive, under names Sparrow chooses; then each moves to its own.
       Sparrow.Http.Multipart.Save_Stream
         (Request, Ada.Directories.Compose (Folder, ".incoming"), Form, Valid, Max_Parts => 50);
       if not Valid then

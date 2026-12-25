@@ -49,13 +49,13 @@ package body Sparrow.Gzip with SPARK_Mode is
       end if;
       declare
          Head : constant Positive := Output'First;
-         Tail : constant Positive := Output'Last - 7;   --  where the trailer may start at the latest
+         Tail : constant Positive := Output'Last - 7;
       begin
          Output (Head .. Head + 9) :=
            Character'Val (16#1F#) & Character'Val (16#8B#) & Character'Val (8)
-           & Character'Val (if Padding > 0 then 8 else 0)              --  FNAME when padded
-           & Character'Val (0) & Character'Val (0) & Character'Val (0) & Character'Val (0)   --  no time
-           & Character'Val (0) & Character'Val (255);                  --  no flags; unknown system
+           & Character'Val (if Padding > 0 then 8 else 0)
+           & Character'Val (0) & Character'Val (0) & Character'Val (0) & Character'Val (0)
+           & Character'Val (0) & Character'Val (255);
          if Padding > 0 then
             Output (Head + 10 .. Head + 9 + Padding) := [others => 'x'];
             Output (Head + 10 + Padding) := Character'Val (0);

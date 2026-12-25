@@ -18,7 +18,6 @@ procedure Core_Tests is
    Into  : String (1 .. 64);
    Time  : Unix_Microseconds;
 begin
-   --  buffers
    Append (Bytes, "abc");
    Append (Bytes, '-');
    Append_Integer (Bytes, -42);
@@ -35,7 +34,6 @@ begin
    Check (Bytes.Length = 100_004 and then not Bytes.Overflowed, "buffer growth");
    Free (Bytes);
 
-   --  numbers
    Equal (Decimal_Image (0), "0", "image 0");
    Equal (Decimal_Image (Long_Long_Integer'First), "-9223372036854775808", "image min");
    Equal (Decimal_Image (Long_Long_Integer'Last), "9223372036854775807", "image max");
@@ -52,9 +50,7 @@ begin
    Parse_Decimal ("007", Value, Valid);
    Check (Valid and then Value = 7, "parse leading zeros");
 
-   --  lines and trimming
    declare
-      --  The lines of Source, each followed by '|'.
       function Lines (Source : String) return String is
          Result   : Buffer;
          Position : Positive := Source'First;
@@ -88,7 +84,6 @@ begin
    Equal (String (Trimmed (" " & ASCII.LF)), "", "only blanks");
    Equal (String (Trimmed ("")), "", "trimmed nothing");
 
-   --  UTF-8
    Check (Valid_Utf8 (""), "utf8 empty");
    Check (Valid_Utf8 ("héllo €𝄞"), "utf8 valid");
    Check (not Valid_Utf8 ([Character'Val (16#C0#), Character'Val (16#80#)]), "utf8 overlong");
@@ -106,7 +101,6 @@ begin
    Decode_Latin_1 ("€", Into, Last, Valid);
    Check (not Valid, "latin-1 decode out of range");
 
-   --  misc text
    Check (Equal_Ignoring_Case ("Content-Length", "content-length"), "case-insensitive equal");
    Check (not Equal_Ignoring_Case ("a", "ab"), "case-insensitive length");
    Percent_Decode ("a%20b+c%2F", Into, Last, Valid, Plus_Is_Space => True);
@@ -126,7 +120,6 @@ begin
       Check (Query_Value (Query, "b") = Empty, "query prefix is not a match");
    end;
 
-   --  times
    Equal (Rfc3339 (0), "1970-01-01T00:00:00.000Z", "rfc3339 epoch");
    Equal (Rfc3339 (1_743_508_800_123_456), "2025-04-01T12:00:00.123Z", "rfc3339 2025");
    Equal (Rfc3339 (-1), "1969-12-31T23:59:59.999Z", "rfc3339 before epoch");
@@ -143,7 +136,6 @@ begin
    Check (not Valid, "parse rfc3339 no zone");
    Check (To_Seconds (-1) = -1 and then To_Seconds (1_999_999) = 1, "to_seconds floors");
 
-   --  base64
    Equal (Base64.Encode ("foobar"), "Zm9vYmFy", "base64 encode");
    Equal (Base64.Encode ("fo"), "Zm8=", "base64 pad");
    Equal (Base64.Encode ("fo", Base64.Url_Safe), "Zm8", "base64url no pad");
@@ -152,7 +144,6 @@ begin
    Base64.Decode ("Zm9v!A==", Into, Last, Valid);
    Check (not Valid, "base64 decode bad character");
 
-   --  gzip: every output read back by zlib
    declare
       type State_Access is access Sparrow.Deflate.State;
       Work : constant State_Access := new Sparrow.Deflate.State;
@@ -183,7 +174,6 @@ begin
          end return;
       end Log_Text;
 
-      --  Compressed with room to spare, then inflated: Ratio returns the size compressed over the size given.
       procedure Round_Trip (Input : String; Name : String; Padding : Natural := 0; Ratio : access Float := null) is
          Output : String_Access := new String (1 .. Input'Length + Input'Length / 50 + 64 + Padding);
          Last   : Natural;

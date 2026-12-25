@@ -1,7 +1,5 @@
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
 
 package body Hello_Pages is
 

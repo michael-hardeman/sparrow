@@ -1,18 +1,15 @@
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests; use Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.IO.Process;
+use Sparrow.Http.Requests;
+with Sparrow.IO;
 with Sparrow.Json;
 with Sparrow.Jwt;
 
 package body Api_Tokens is
 
-   --  JWT_SECRET: 32 random bytes or more.
    Signing : constant Jwt.Key :=
      Jwt.To_Key (Sparrow.IO.Process.Environment ("JWT_SECRET"));
 
-   --  POST /token. In real life, after checking a password.
    procedure Issue
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -21,10 +18,9 @@ package body Api_Tokens is
           (Signing, Subject => "user-42", Now => Now (Request),
            Lifetime => 3600);
    begin
-      Responses.Send (Response, OK, UTF8_String (Token));   --  JWTs are ASCII
+      Responses.Send (Response, OK, UTF8_String (Token));
    end Issue;
 
-   --  GET /private with "Authorization: Bearer <token>"
    procedure Private_Page
      (Request : Http_Request; Response : in out Http_Response)
    is

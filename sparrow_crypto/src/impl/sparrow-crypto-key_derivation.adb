@@ -11,7 +11,6 @@ package body Key_Derivation with SPARK_Mode => Off is
       N, R, P, Max_Memory : Unsigned_64; Into : Address; Length : size_t) return int
       with Import, Convention => C, External_Name => "EVP_PBE_scrypt";
 
-   --  OSSL_PARAM entries
    function Octets (Key : String; Value : String) return Parameter is
      ((Key => Key'Address, Data_Type => OSSL_PARAM_OCTET_STRING, Data => Start_Of (Value),
        Data_Size => Value'Length, others => <>));
@@ -20,7 +19,7 @@ package body Key_Derivation with SPARK_Mode => Off is
        others => <>));
    function Text (Key : String; Value : String) return Parameter is
      ((Key => Key'Address, Data_Type => OSSL_PARAM_UTF8_STRING, Data => Value'Address,
-       Data_Size => Value'Length - 1, others => <>));   --  without its NUL
+       Data_Size => Value'Length - 1, others => <>));
    End_Of_List : constant Parameter := (others => <>);
 
    Digest_Key   : aliased constant String := "digest" & ASCII.NUL;
@@ -81,7 +80,6 @@ package body Key_Derivation with SPARK_Mode => Off is
       P      : constant Unsigned_64 := Unsigned_64 (Parallelism);
       Result : aliased String (1 .. Length);
    begin
-      --  The memory bound is what this call needs (OpenSSL's formula) plus slack; its default is only 32 MiB.
       if EVP_PBE_scrypt (Start_Of (Password), Password'Length, Start_Of (Salt), Salt'Length, N, R, P,
                          128 * R * (N + 2 + P) + 2 ** 20, Result'Address, size_t (Length)) /= 1
       then
@@ -102,7 +100,6 @@ package body Key_Derivation with SPARK_Mode => Off is
       Iterations_Value : aliased constant Unsigned_32 := Unsigned_32 (Iterations);
       Lanes_Value      : aliased constant Unsigned_32 := Unsigned_32 (Lanes);
    begin
-      --  One thread computes all lanes: more needs OSSL_set_max_threads, and the server has its own workers.
       return Derive ("ARGON2ID" & ASCII.NUL,
                      [Octets (Pass_Key, Password), Octets (Salt_Key, Salt), Number (Iter_Key, Iterations_Value),
                       Number (Memcost_Key, Memory_Value), Number (Lanes_Key, Lanes_Value), End_Of_List],

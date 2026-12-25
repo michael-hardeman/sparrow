@@ -3,7 +3,6 @@ with Ada.Numerics.Long_Elementary_Functions; use Ada.Numerics.Long_Elementary_Fu
 with Ada.Real_Time; use Ada.Real_Time;
 with Ada.Strings.Fixed;
 with Sparrow.Buffers; use Sparrow.Buffers;
-with Sparrow.Http.Streams;
 with Sparrow.Json; use Sparrow.Json.Builders;
 
 package body Arena is
@@ -12,7 +11,7 @@ package body Arena is
    Pellet_Count  : constant := 600;
    Start_Mass    : constant := 10.0;
    Pellet_Mass   : constant := 1.0;
-   Eat_Ratio     : constant := 1.25;              --  how much heavier the eater must be
+   Eat_Ratio     : constant := 1.25;
    Tick          : constant Time_Span := Milliseconds (33);
    Tick_Seconds  : constant Long_Float := 0.033;
    Bot_Respawn   : constant Time_Span := Seconds (3);
@@ -25,17 +24,17 @@ package body Arena is
       "Bean    ", "Dumpling", "Jelly   ", "Tofu    ", "Squish  ", "Bubbles "];
 
    type Blob is record
-      Active      : Boolean := False;            --  a slot in use (bots: always)
+      Active      : Boolean := False;
       Alive       : Boolean := False;
       Name        : String (1 .. 32) := [others => ' '];
       Name_Length : Natural := 0;
       Hue         : Natural := 0;
       X, Y        : Long_Float := 0.0;
       Mass        : Long_Float := Start_Mass;
-      Aim_X       : Long_Float := 0.0;           --  where it is heading
+      Aim_X       : Long_Float := 0.0;
       Aim_Y       : Long_Float := 0.0;
-      Socket      : Connection_Id := No_Connection;   --  players: theirs
-      Seen        : Time := Time_First;          --  bots: when to think again
+      Socket      : Connection_Id := No_Connection;
+      Seen        : Time := Time_First;
       Eaten_By    : Natural := 0;
    end record;
 
@@ -47,20 +46,17 @@ package body Arena is
    type Blob_Array is array (Blob_Id) of Blob;
    type Pellet_Array is array (1 .. Pellet_Count) of Pellet;
 
-   --  Only the World's procedures use it, one at a time.
    Dice : Generator;
 
    function Random (Low, High : Long_Float) return Long_Float is (Low + (High - Low) * Long_Float (Random (Dice)));
    function Random_Hue return Natural is (Natural (Random (0.0, 359.0)));
 
    function Radius (Mass : Long_Float) return Long_Float is (6.0 * Sqrt (Mass));
-   function Speed (Mass : Long_Float) return Long_Float is (280.0 * Mass ** (-0.2));   --  world units a second
+   function Speed (Mass : Long_Float) return Long_Float is (280.0 * Mass ** (-0.2));
    function Distance (A_X, A_Y, B_X, B_Y : Long_Float) return Long_Float is
      (Sqrt ((A_X - B_X) ** 2 + (A_Y - B_Y) ** 2));
    function Clamp (Value : Long_Float) return Long_Float is (Long_Float'Max (0.0, Long_Float'Min (World_Size, Value)));
 
-   --  Half the side of the square a blob of Mass is sent: the client shows 800 * the same factor top to bottom,
-   --  so this covers screens up to 3.5 times wider than tall.
    function View_Half (Mass : Long_Float) return Long_Float is (1400.0 * (Radius (Mass) / Radius (Start_Mass)) ** 0.35);
 
    function Rounded (Value : Long_Float) return Long_Long_Integer is (Long_Long_Integer (Value));
@@ -75,7 +71,7 @@ package body Arena is
    private
       Blobs   : Blob_Array;
       Pellets : Pellet_Array;
-      Ready   : Boolean := False;   --  pellets and bots placed
+      Ready   : Boolean := False;
    end World;
 
    protected body World is
@@ -84,7 +80,6 @@ package body Arena is
          Item := (X => Random (0.0, World_Size), Y => Random (0.0, World_Size), Hue => Random_Hue);
       end Place;
 
-      --  A fresh blob somewhere no heavier blob is close, the best of a few tries.
       procedure Spawn (Id : Blob_Id) is
          Best_X, Best_Y : Long_Float := World_Size / 2.0;
          Best_Room      : Long_Float := -1.0;
@@ -108,7 +103,6 @@ package body Arena is
             end;
          end loop;
          Blobs (Id).Alive    := True;
-         --  Bots come back at mixed sizes, so a lone player meets both prey and danger from the start.
          Blobs (Id).Mass     := (if Id in Bot_Id then Start_Mass * Random (0.8, 6.0) else Start_Mass);
          Blobs (Id).X        := Best_X;
          Blobs (Id).Y        := Best_Y;
@@ -151,7 +145,6 @@ package body Arena is
          end loop;
       end Add;
 
-      --  The player whose socket is Socket; 0 for none.
       function Player_Of (Socket : Connection_Id) return Natural is begin
          for Id in Player_Id loop
             if Blobs (Id).Active and then Blobs (Id).Socket = Socket then
@@ -188,7 +181,6 @@ package body Arena is
          end if;
       end Remove;
 
-      --  A bot's next aim: away from the nearest threat, else toward the nearest prey, else the nearest pellet.
       procedure Think (Id : Bot_Id) is
          Self        : Blob renames Blobs (Id);
          Threat      : Natural := 0;
@@ -247,7 +239,6 @@ package body Arena is
          Step  : Long_Float;
       begin
          if Apart > 0.5 then
-            --  Full speed from 80 units out, slowing on the way in, so a still pointer means a still blob.
             Step   := Long_Float'Min (Apart, Speed (Self.Mass) * Seconds * Long_Float'Min (1.0, Apart / 80.0));
             Self.X := Clamp (Self.X + Step * To_X / Apart);
             Self.Y := Clamp (Self.Y + Step * To_Y / Apart);
@@ -275,7 +266,7 @@ package body Arena is
                if Self.Active and then Self.Alive then
                   Move (Self, Seconds);
                   if Self.Mass > 40.0 then
-                     Self.Mass := Self.Mass * (1.0 - 0.004 * Seconds);   --  the bigger, the more it loses
+                     Self.Mass := Self.Mass * (1.0 - 0.004 * Seconds);
                   end if;
                   declare
                      Reach : constant Long_Float := Radius (Self.Mass);
@@ -376,7 +367,6 @@ package body Arena is
          end loop;
          Json.End_Array;
 
-         --  The five heaviest, by repeated selection.
          Json.Key ("top");
          Json.Begin_Array;
          for Place in 1 .. 5 loop
@@ -406,8 +396,6 @@ package body Arena is
 
    end World;
 
-   ---------------------------------------------------------------------------------------------------------------
-
    procedure Join (Name : UTF8_String; Socket : Connection_Id; Joined : out Boolean) is begin
       World.Add (Name, Socket, Joined);
    end Join;
@@ -424,7 +412,6 @@ package body Arena is
       World.Remove (Socket);
    end Leave;
 
-   --  Each player's view to its socket, sent outside the World's lock.
    procedure Broadcast (Scratch : aliased in out Buffer) is
       Socket : Connection_Id;
    begin

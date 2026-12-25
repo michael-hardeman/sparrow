@@ -3,12 +3,10 @@ with Sparrow.Encoding;
 separate (Sparrow.Postgres)
 package body Migrations with SPARK_Mode => Off is
 
-   --  The advisory lock that serialises Apply across servers: an arbitrary constant ("spmigrat" in ASCII).
    Lock_Key : constant String := "8318268811227849076";
 
    function Image (Value : Natural) return String is (Encoding.Decimal_Image (Long_Long_Integer (Value)));
 
-   --  Run Sql; on failure, roll back and raise Migration_Error with What and the server's reason.
    procedure Must (This : in out Connection; Sql, What : String) is
       Result : Statement_Result;
    begin
@@ -23,7 +21,6 @@ package body Migrations with SPARK_Mode => Off is
       end if;
    end Must;
 
-   --  The last version recorded, from the text of a single-value result.
    function Scalar (This : in out Connection; Sql : String) return Natural is
       Result : Statement_Result;
    begin

@@ -12,8 +12,6 @@ package body Sparrow.Valkey is
 
    Read_Chunk : constant := 16_384;
 
-   --  A few connections to one server, lent to one task at a time: for the tables and stores that every worker
-   --  shares (Sessions, Limits). Connections open as first needed.
    package Pools is
 
       type Pool (Size : Positive) is limited private;
@@ -21,13 +19,9 @@ package body Sparrow.Valkey is
 
       function New_Pool (Where : Server; Size : Positive) return Pool_Access;
 
-      --  Lend a connection to Action, connected and with no replies due. When it turns out to be lost (the
-      --  server restarted, or closed it as idle), connect again and run Action once more; a second
-      --  Connection_Error, or any other exception, goes to the caller.
       procedure With_Connection
         (This : not null Pool_Access; Action : not null access procedure (Link : in out Connection));
 
-      --  Read every reply due, raising Command_Error with the first refusal.
       procedure Read_Replies (Link : in out Connection);
 
    private
@@ -107,7 +101,7 @@ package body Sparrow.Valkey is
          raise Constraint_Error with "a server URL starts with valkey:// or valkeys://";
       end if;
 
-      for Index in First .. Url'Last loop   --  the database, after the authority
+      for Index in First .. Url'Last loop
          if Url (Index) = '/' then
             if Index < Url'Last then
                Result.Database := Whole (Url (Index + 1 .. Url'Last), Limit => 65_535);
@@ -117,7 +111,7 @@ package body Sparrow.Valkey is
          end if;
       end loop;
 
-      for Index in reverse First .. Last loop   --  the credentials, before the last '@'
+      for Index in reverse First .. Last loop
          if Url (Index) = '@' then
             declare
                Credentials : String renames Url (First .. Index - 1);
@@ -143,9 +137,9 @@ package body Sparrow.Valkey is
 
       declare
          Host_Port : String renames Url (First .. Last);
-         Port_From : Natural := 0;   --  the ':' before the port
+         Port_From : Natural := 0;
       begin
-         if Host_Port'Length > 0 and then Host_Port (Host_Port'First) = '[' then   --  [IPv6]
+         if Host_Port'Length > 0 and then Host_Port (Host_Port'First) = '[' then
             for Index in Host_Port'Range loop
                if Host_Port (Index) = ']' then
                   Result.Host := To_Unbounded_String (Host_Port (Host_Port'First + 1 .. Index - 1));
@@ -182,7 +176,6 @@ package body Sparrow.Valkey is
       return Result;
    end Server_At;
 
-   --  Close This and raise Connection_Error with Message.
    procedure Fail (This : in out Connection; Message : String) with No_Return is
       Name : constant String := To_String (This.Name);
    begin
@@ -190,7 +183,6 @@ package body Sparrow.Valkey is
       raise Connection_Error with "valkey " & Name & ": " & Message;
    end Fail;
 
-   --  Send all of Output.
    procedure Send_Output (This : in out Connection) is
       Sent_Bytes : Natural := 0;
    begin
@@ -232,7 +224,6 @@ package body Sparrow.Valkey is
       Clear (This.Output);
    end Send_Output;
 
-   --  Receive at least one more byte into Input.
    procedure Receive_More (This : in out Connection) is
    begin
       Reserve (This.Input, Natural'Max (Read_Chunk, This.Input.Length - This.Taken));
@@ -303,7 +294,7 @@ package body Sparrow.Valkey is
       if Found = 0 then
          raise Connection_Error with "valkey " & To_String (This.Name) & ": the host name does not resolve";
       end if;
-      for Address of Addresses (1 .. Found) loop   --  "localhost" may be ::1 and 127.0.0.1: the server on either
+      for Address of Addresses (1 .. Found) loop
          IO.Sockets.Connect
            (Address, Where.Port, This.Socket, Failure,
             Timeout => Times.Milliseconds (Positive'Min (Where.Timeout, 3_600_000)));
@@ -343,7 +334,7 @@ package body Sparrow.Valkey is
          Start (This, "SELECT");
          Add (This, Long_Long_Integer (Where.Database));
       end if;
-      if Replies_Due (This) = 0 then   --  something to answer, so that a server that will not shows now
+      if Replies_Due (This) = 0 then
          Start (This, "PING");
       end if;
       while Replies_Due (This) > 0 loop
@@ -352,7 +343,7 @@ package body Sparrow.Valkey is
          begin
             Read_Reply (This, Answer);
             if Answer.Kind = Error then
-               Fail (This, Text (This, Answer));   --  the server's words: never the password
+               Fail (This, Text (This, Answer));
             end if;
          end;
       end loop;
@@ -396,10 +387,6 @@ package body Sparrow.Valkey is
       Free (This.Input);
    end Finalize;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  Commands
-
-   --  Move the command being built into Output.
    procedure End_Command (This : in out Connection) is
    begin
       if This.Building then
@@ -444,7 +431,6 @@ package body Sparrow.Valkey is
       end if;
    end Flush;
 
-   --  The reply of the element at Position of the input.
    function Reply_At (This : Connection; Position : Positive) return Reply is
       Item : constant Valkey_Protocol.Element :=
         Valkey_Protocol.Element_At (This.Input.Data (1 .. This.Input.Length), Position);
@@ -463,7 +449,6 @@ package body Sparrow.Valkey is
    procedure Read_Reply (This : in out Connection; Answer : out Reply) is
    begin
       Flush (This);
-      --  The replies before are no longer needed: drop their bytes when that is cheap or they take much room.
       if This.Taken = This.Input.Length then
          Clear (This.Input);
          This.Taken := 0;
@@ -471,7 +456,7 @@ package body Sparrow.Valkey is
          Consume (This.Input, This.Taken);
          This.Taken := 0;
       end if;
-      Reserve (This.Input, Read_Chunk);   --  the first time, there is no storage yet
+      Reserve (This.Input, Read_Chunk);
       loop
          declare
             Found : constant Valkey_Protocol.Scan_Result :=
@@ -503,16 +488,12 @@ package body Sparrow.Valkey is
          declare
             Found : constant Valkey_Protocol.Scan_Result := Valkey_Protocol.Scan (Data (Position .. Data'Last));
          begin
-            Position := Position + Found.Length;   --  whole: the reply around it was scanned
+            Position := Position + Found.Length;
          end;
       end loop;
       return Reply_At (This, Position);
    end Item;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  The everyday commands
-
-   --  Read the reply to the one command just built, raising Command_Error for an Error reply.
    procedure Run (This : in out Connection; Answer : out Reply) is
    begin
       Read_Reply (This, Answer);
@@ -558,7 +539,6 @@ package body Sparrow.Valkey is
       Run (This, Answer);
    end Delete;
 
-   --  The Number reply to the command just built.
    function Number_Of (This : in out Connection) return Long_Long_Integer is
       Answer : Reply;
    begin
@@ -594,7 +574,7 @@ package body Sparrow.Valkey is
       Start (This, "INCRBY"); Add (This, Key); Add (This, By);
       Start (This, "EXPIRE"); Add (This, Key); Add (This, Long_Long_Integer (Lifetime)); Add (This, "NX");
       Start (This, "EXEC");
-      for Queued in 1 .. 3 loop   --  OK, then QUEUED twice
+      for Queued in 1 .. 3 loop
          Read_Reply (This, Answer);
       end loop;
       Run (This, Answer);

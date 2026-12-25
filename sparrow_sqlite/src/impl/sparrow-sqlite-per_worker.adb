@@ -3,8 +3,6 @@ package body Per_Worker is
 
    Connections : array (Worker_Index) of aliased Database;
 
-   --  Workers start together. Opened one at a time, the first sets up the file (WAL, Schema) before the others
-   --  arrive, instead of all of them racing for the same exclusive lock.
    protected Gate is
       entry Seize;
       procedure Release;
@@ -30,7 +28,7 @@ package body Per_Worker is
             Run_Script (Connections (Worker), Schema);
          end if;
          if Steps'Length > 0 then
-            Migrations.Apply (Connections (Worker), Steps);   --  a no-op once the first worker has run them
+            Migrations.Apply (Connections (Worker), Steps);
          end if;
       exception
          when others =>

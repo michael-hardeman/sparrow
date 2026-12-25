@@ -1,14 +1,11 @@
---  WSAPoll: the poller keeps its own watch list and reports states (level-triggered). The Waker is a loopback
---  socket pair; the console's Ctrl-C, Ctrl-Break and close events are termination requests.
---
---  UNTESTED: written from the Windows SDK headers, compiled but never run (no Windows machine was at hand).
 with Ada.Unchecked_Deallocation;
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 with Sparrow.IO.Winsock; use Sparrow.IO.Winsock;
 with System;
 
-package body Sparrow.IO.Events with SPARK_Mode => Off is
+separate (Sparrow.IO)
+package body Events with SPARK_Mode => Off is
 
    type Watch_Entry is record
       Item   : Descriptor := No_Descriptor;
@@ -21,13 +18,12 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
    type Watch_List is record
       Items  : Watch_Array_Access;
       Total  : Natural := 0;
-      Cursor : Natural := 0;   --  where the next Wait starts reporting, so no descriptor is always last
+      Cursor : Natural := 0;
    end record;
 
    procedure Free is new Ada.Unchecked_Deallocation (Watch_Array, Watch_Array_Access);
    procedure Free is new Ada.Unchecked_Deallocation (Watch_List, Watch_List_Access);
 
-   --  WSAPOLLFD
    type Poll_Entry is record
       Socket   : Socket_Handle;
       Events   : Unsigned_16;
@@ -112,7 +108,7 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       Position : constant Natural := Position_Of (List, Item);
    begin
       if Position /= 0 then
-         List.Items (Position) := List.Items (List.Total);   --  order does not matter
+         List.Items (Position) := List.Items (List.Total);
          List.Total := List.Total - 1;
       end if;
    end Unwatch;
@@ -124,7 +120,6 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       Got     : int;
    begin
       Count := 0;
-      --  Only what is wanted goes to WSAPoll: an entry asking for nothing is an error there.
       for Index in 1 .. List.Total loop
          declare
             Each   : constant Watch_Entry := List.Items (Index);
@@ -138,7 +133,7 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
          end;
       end loop;
 
-      if Used = 0 then   --  nothing to wait on: WSAPoll would fail at once
+      if Used = 0 then
          if Timeout /= 0 then
             delay Duration (Milliseconds'Min (Milliseconds'Max (Timeout, 0), 1_000)) / 1000;
          end if;
@@ -148,10 +143,9 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       Got := WSAPoll (Entries'Address, unsigned_long (Used),
                       (if Timeout < 0 then -1 else int (Milliseconds'Min (Timeout, Milliseconds (int'Last)))));
       if Got <= 0 then
-         return;   --  timed out, or failed (a closed socket in the list): an empty round either way
+         return;
       end if;
 
-      --  Report from the cursor on, wrapping, so that a busy descriptor early in the list cannot starve the rest.
       for Step in 0 .. Used - 1 loop
          exit when Count = Into'Length;
          declare
@@ -170,9 +164,6 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       end loop;
       List.Cursor := (List.Cursor + 1) mod Natural'Max (Used, 1);
    end Wait;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  Waker: two connected loopback sockets
 
    procedure Open (This : in out Waker; Failure : out Error) is
       Listener : constant Socket_Handle := C_Socket (AF_INET, SOCK_STREAM, 0);
@@ -223,7 +214,7 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       Byte : aliased Character := 'w';
    begin
       if C_Send (Socket, Byte'Address, 1, 0) < 0 then
-         null;   --  a full socket buffer is already signalled
+         null;
       end if;
    end Poke;
 
@@ -241,15 +232,14 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
 
    Termination_Socket : Socket_Handle := Invalid_Socket with Atomic;
 
-   --  Runs on a thread the system starts for the console event.
    function On_Console_Event (Kind : unsigned_long) return int with Convention => Stdcall;
 
    function On_Console_Event (Kind : unsigned_long) return int is
       Socket : constant Socket_Handle := Termination_Socket;
    begin
-      if Kind in 0 .. 2 and then Socket /= Invalid_Socket then   --  Ctrl-C, Ctrl-Break, the window closing
+      if Kind in 0 .. 2 and then Socket /= Invalid_Socket then
          Poke (Socket);
-         return 1;   --  handled: the process is not ended for it
+         return 1;
       end if;
       return 0;
    end On_Console_Event;
@@ -260,8 +250,8 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
    procedure Signal_On_Termination (This : Waker) is begin
       Termination_Socket := To_Handle (This.Write_End);
       if SetConsoleCtrlHandler (On_Console_Event'Address, 1) = 0 then
-         null;   --  no console: nothing to catch
+         null;
       end if;
    end Signal_On_Termination;
 
-end Sparrow.IO.Events;
+end Events;

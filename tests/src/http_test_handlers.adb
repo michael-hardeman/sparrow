@@ -1,13 +1,7 @@
 with Ada.Characters.Handling;
 with Ada.Strings.Fixed;
 with Sparrow.Buffers;
-with Sparrow.Http.Bodies;
-with Sparrow.Http.Event_Streams;
-with Sparrow.Http.Log;
-with Sparrow.Http.Multipart;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.IO.Process;
+with Sparrow.IO;
 with Sparrow.Encoding;
 
 package body Http_Test_Handlers is
@@ -49,7 +43,6 @@ package body Http_Test_Handlers is
         (Response, OK, Sparrow.Http.Requests.Content (Request), "application/octet-stream");
    end Echo;
 
-   --  Says which kind of task ran it, and the :name capture.
    procedure Who (Request : Http_Request; Response : in out Http_Response) is
    begin
       Sparrow.Http.Responses.Send
@@ -80,7 +73,7 @@ package body Http_Test_Handlers is
    begin
       Sparrow.Http.Responses.Begin_Stream (Response, "text/plain");
       Sparrow.Buffers.Append (Response.Content, "one;");
-      Sparrow.Http.Streams.Send (Requests.Connection (Request), "two;");      --  held until the response is out
+      Sparrow.Http.Streams.Send (Requests.Connection (Request), "two;");
       Sparrow.Http.Streams.Send (Requests.Connection (Request), "three;");
       Sparrow.Http.Streams.Close (Requests.Connection (Request));
    end Count_Up;
@@ -171,7 +164,7 @@ package body Http_Test_Handlers is
          Bytes := Bytes + Long_Long_Integer (Last);
          Reads := Reads + 1;
          if Reads mod 200 = 0 then
-            Sparrow.IO.Process.Sleep (5);   --  slower than the client: the server must hold it back
+            Sparrow.IO.Process.Sleep (5);
          end if;
       end loop;
       Sparrow.Http.Responses.Send

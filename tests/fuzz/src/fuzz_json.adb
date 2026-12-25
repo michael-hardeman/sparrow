@@ -1,7 +1,3 @@
---  The JSON reader, and the writer through it.
---
---  Properties: a document that parses is written back (Sparrow.Json.Writers) as JSON that parses again, and
---  writing that second document gives the same text: reading and writing agree on every value.
 with Fuzz_Driver; use Fuzz_Driver;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Json; use Sparrow.Json; use Sparrow.Json.Writers;
@@ -50,8 +46,6 @@ procedure Fuzz_Json is
       end return;
    end Written;
 
-   --  The documents are Test's own, so Test needs nothing of this procedure's and libFuzzer's callback no
-   --  trampoline.
    procedure Test (Input : String) is
       First_Document  : Document (Node_Capacity => 4096, Text_Capacity => 65_536);
       Second_Document : Document (Node_Capacity => 4096, Text_Capacity => 65_536);

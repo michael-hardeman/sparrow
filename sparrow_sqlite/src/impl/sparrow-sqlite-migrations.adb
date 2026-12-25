@@ -9,7 +9,6 @@ package body Migrations is
 
    function Image (Value : Natural) return String is (Encoding.Decimal_Image (Long_Long_Integer (Value)));
 
-   --  The last version recorded; the table must exist.
    function Recorded (This : in out Database) return Natural is
       Query : Statement;
    begin
@@ -35,7 +34,7 @@ package body Migrations is
    begin
       Sparrow.Migrations.Check_Order (Steps);
 
-      Begin_Transaction (This, Immediate => True);   --  takes the write lock: others wait here
+      Begin_Transaction (This, Immediate => True);
       begin
          Run_Script (This, Bookkeeping);
          Current := Recorded (This);

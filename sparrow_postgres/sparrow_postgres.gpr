@@ -23,8 +23,20 @@ project Sparrow_Postgres is
       for Switches ("Ada") use ("-Es"); --  Symbolic traceback
    end Binder;
 
+   --  Homebrew installs libpq keg-only, out of the linker's search path (Apple Silicon, then Intel).
+   type Host_OS is ("linux", "macos", "windows", "freebsd", "openbsd", "unknown");
+   Host : Host_OS := Sparrow_Postgres_Config.Alire_Host_OS;
+
+   Search_Paths := ();
+   case Host is
+      when "macos" =>
+         Search_Paths := ("-L/opt/homebrew/opt/libpq/lib", "-L/usr/local/opt/libpq/lib");
+      when others =>
+         null;
+   end case;
+
    package Linker is
-      for Linker_Options use ("-lpq");
+      for Linker_Options use Search_Paths & ("-lpq");
    end Linker;
 
    package Install is

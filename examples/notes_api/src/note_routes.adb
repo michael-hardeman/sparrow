@@ -3,9 +3,7 @@ with Ada.Exceptions;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Unchecked_Deallocation;
 with Sparrow.Client;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.IO.Process;
+with Sparrow.IO;
 with Sparrow.Json; use Sparrow.Json; use Sparrow.Json.Builders;
 with Sparrow.Jwt; use Sparrow.Jwt.Key_Sets;
 with Sparrow.Logs;
@@ -20,10 +18,6 @@ package body Note_Routes is
    Issuer_Url   : Unbounded_String;
    Database_Url : Unbounded_String;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  the issuer's keys
-
-   --  The keys, shared by every worker, and when they were last fetched.
    protected Trusted is
       procedure Replace (Keys : Key_Set; Now : Unix_Seconds);
       procedure Mark (Now : Unix_Seconds);
@@ -46,12 +40,11 @@ package body Note_Routes is
       function Fetched return Unix_Seconds is (When_At);
    end Trusted;
 
-   --  Fetch the issuer's JWKS with sparrow_client. A failure keeps the keys there were.
    procedure Fetch_Keys (Now : Unix_Seconds) is
       Url    : constant String := To_String (Issuer_Url) & "/.well-known/jwks.json";
       Answer : Sparrow.Client.Response;
    begin
-      Trusted.Mark (Now);   --  counts as a fetch even when it fails
+      Trusted.Mark (Now);
       Sparrow.Client.Get (Url, Answer, Headers => "Accept: application/json");
       if Sparrow.Client.Status (Answer) /= 200 then
          Sparrow.Logs.Warning ("the issuer's keys were refused", Sparrow.Logs.Field ("url", Url),
@@ -75,9 +68,6 @@ package body Note_Routes is
                                Sparrow.Logs.Field ("problem", Ada.Exceptions.Exception_Message (Problem)));
    end Fetch_Keys;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  the database
-
    Steps : constant Migrations.Step_List :=
      [Migrations.Step
         (1, "CREATE TABLE notes ("
@@ -87,7 +77,6 @@ package body Note_Routes is
             & "  created timestamptz NOT NULL DEFAULT now());"
             & "CREATE INDEX notes_by_owner ON notes (owner, id)")];
 
-   --  Every query returns these columns, for Write_Note.
    Columns : constant String := "id, body, extract(epoch FROM created)::bigint AS created";
 
    List_Notes  : aliased constant Statement :=
@@ -102,7 +91,7 @@ package body Note_Routes is
    type Connection_Access is access Connection;
    procedure Free is new Ada.Unchecked_Deallocation (Connection, Connection_Access);
 
-   Connections : array (Worker_Id) of Connection_Access;   --  each written only by its own worker
+   Connections : array (Worker_Id) of Connection_Access;
 
    procedure Open_Connection (Worker : Worker_Id) is begin
       Connections (Worker) := new Connection;
@@ -118,7 +107,6 @@ package body Note_Routes is
       end if;
    end Close_Connection;
 
-   --  The connection of the worker running Request, opened again if the last one failed.
    function Database (Request : Http_Request) return Connection_Access is
       Worker : constant Worker_Id := Requests.Worker (Request);
    begin
@@ -147,9 +135,6 @@ package body Note_Routes is
       Fetch_Keys (Now);
    end Start;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  answers
-
    procedure Send_Error (Response : in out Http_Response; Status : Status_Code; Message : UTF8_String) is
       Json : Builder (Response.Content'Access);
    begin
@@ -168,7 +153,6 @@ package body Note_Routes is
       Json.End_Object;
    end Write_Note;
 
-   --  Answer with the one row Result holds (Status), or 404.
    procedure Send_Note
      (Response : in out Http_Response; Db : Connection_Access; Result : Statement_Result; Status : Status_Code := OK)
    is
@@ -185,13 +169,8 @@ package body Note_Routes is
       end if;
    end Send_Note;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  who is calling
-
-   --  The least time between two fetches of the keys, so that tokens naming unknown keys cannot flood the issuer.
    Refetch_After : constant Unix_Seconds := 10;
 
-   --  The token's user, or "" after answering 401.
    function Caller (Request : Http_Request; Response : in out Http_Response) return String is
       Token  : constant String := Sparrow.Jwt.Bearer_Token (Requests.Header (Request, "Authorization"));
       Now    : constant Unix_Seconds := Requests.Now (Request);
@@ -199,7 +178,6 @@ package body Note_Routes is
       Valid  : Boolean := False;
    begin
       if Token'Length in 1 .. Max_Signed_Token_Length then
-         --  A key this server has not seen: the issuer may have rotated its keys since they were fetched.
          if not Has_Key (Trusted.Keys, Key_Id_Of (Token)) and then Now - Trusted.Fetched >= Refetch_After then
             Fetch_Keys (Now);
          end if;
@@ -214,9 +192,6 @@ package body Note_Routes is
       Send_Error (Response, Unauthorized, "a valid bearer token from the issuer is required");
       return "";
    end Caller;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  routes
 
    procedure List (Request : Http_Request; Response : in out Http_Response) is
       User : constant String := Caller (Request, Response);

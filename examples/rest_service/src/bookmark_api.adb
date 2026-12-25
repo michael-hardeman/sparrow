@@ -1,7 +1,4 @@
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.Http.Spans;
-with Sparrow.IO.Process;
+with Sparrow.IO;
 with Sparrow.Json; use Sparrow.Json; use Sparrow.Json.Builders;
 with Sparrow.Jwt;
 with Sparrow.Sqlite; use Sparrow.Sqlite;
@@ -15,7 +12,6 @@ package body Bookmark_Api is
 
    Signing_Key : Sparrow.Jwt.Key;
 
-   --  The schema, one step per change; add steps, never edit one that has run.
    Steps : constant Sparrow.Sqlite.Migrations.Step_List :=
      [Sparrow.Sqlite.Migrations.Step
         (1, "CREATE TABLE IF NOT EXISTS bookmarks ("
@@ -25,14 +21,10 @@ package body Bookmark_Api is
             & "  note    TEXT NOT NULL DEFAULT '',"
             & "  created INTEGER NOT NULL)")];
 
-   --  Every query returns these columns, for Write_Bookmark.
    Columns : constant String := "id, url, title, note, created";
 
    package Databases is new Sparrow.Sqlite.Per_Worker
      (Worker_Id, Path => Sparrow.IO.Process.Environment ("DATABASE", Default => "bookmarks.db"), Steps => Steps);
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  set-up
 
    procedure Set_Secret (Secret : String) is begin
       Signing_Key := Sparrow.Jwt.To_Key (Secret);
@@ -48,12 +40,8 @@ package body Bookmark_Api is
    procedure Open_Connection (Worker : Worker_Id) renames Databases.Open;
    procedure Close_Connection (Worker : Worker_Id) renames Databases.Close;
 
-   --  The database connection of the worker running Request's handler.
    function Worker_Database (Request : Http_Request) return Databases.Reference is
      (Databases.Connection (Requests.Worker (Request)));
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  answers
 
    procedure Send_Error (Response : in out Http_Response; Status : Status_Code; Message : UTF8_String) is
       Json : Builder (Response.Content'Access);
@@ -64,7 +52,6 @@ package body Bookmark_Api is
       Json.End_Object;
    end Send_Error;
 
-   --  The current row of Row (the Columns) as a JSON object.
    procedure Write_Bookmark (Json : in out Builder; Row : Statement) is
       Created : constant Unix_Seconds := Unix_Seconds (Integer_Value (Row, "created"));
    begin
@@ -77,7 +64,6 @@ package body Bookmark_Api is
       Json.End_Object;
    end Write_Bookmark;
 
-   --  Answer with the row Query found (Status), or 404 when there is none.
    procedure Send_Bookmark (Response : in out Http_Response; Query : in out Statement; Status : Status_Code := OK) is
       Json : Builder (Response.Content'Access);
    begin
@@ -89,10 +75,6 @@ package body Bookmark_Api is
       Write_Bookmark (Json, Query);
    end Send_Bookmark;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  checks
-
-   --  Whether the request carries a valid token; answers 401 when not.
    function Authorized
      (Request : Http_Request; Response : in out Http_Response) return Boolean
    is
@@ -109,13 +91,11 @@ package body Bookmark_Api is
       return Valid;
    end Authorized;
 
-   --  What a bookmark's body must hold, for Create and Replace.
    Bookmark_Rules : constant Rule_List :=
      [Required ("url", Text_Shape, Shortest => 1, Longest => 2048),
       Required ("title", Text_Shape, Shortest => 1, Longest => 200),
       Optional ("note", Text_Shape, Longest => 2000)];
 
-   --  Whether Fields (the body) will do for a bookmark; answers 415, 400 or 422 when not.
    function Acceptable (Request : Http_Request; Response : in out Http_Response; Fields : Document) return Boolean is
       Url : constant UTF8_String := Text (Fields, "url");
    begin
@@ -137,14 +117,12 @@ package body Bookmark_Api is
       return True;
    end Acceptable;
 
-   --  Fields into Query's parameters 1 (url), 2 (title) and 3 (note).
    procedure Bind_Fields (Query : in out Statement; Fields : Document) is begin
       Bind (Query, 1, Text (Fields, "url"));
       Bind (Query, 2, Text (Fields, "title"));
-      Bind (Query, 3, Text (Fields, "note"));   --  "" when absent
+      Bind (Query, 3, Text (Fields, "note"));
    end Bind_Fields;
 
-   --  Text as a LIKE pattern matching it anywhere, with its own % and _ taken literally (ESCAPE '\').
    function Contains_Pattern (Text : UTF8_String) return UTF8_String is
       Result : UTF8_String (1 .. 2 * Text'Length + 2);
       Last   : Natural := 1;
@@ -163,16 +141,13 @@ package body Bookmark_Api is
       return Result (1 .. Last);
    end Contains_Pattern;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  handlers
-
    procedure List (Request : Http_Request; Response : in out Http_Response) is
       Db     : Database renames Worker_Database (Request);
       Search : constant UTF8_String := Requests.Query_Text (Request, "q");
       Limit  : constant Long_Long_Integer := Long_Long_Integer'Min (200, Requests.Integer_Query (Request, "limit", 50));
       Query  : Statement;
       Json   : Builder (Response.Content'Access);
-      Timed  : constant Spans.Span := Spans.Start (Request, "search bookmarks");   --  in the trace, when traced
+      Timed  : constant Spans.Span := Spans.Start (Request, "search bookmarks");
    begin
       Prepare (Db, Query,
                "SELECT " & Columns & " FROM bookmarks"

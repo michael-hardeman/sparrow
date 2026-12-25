@@ -1,23 +1,9 @@
---  A JSON REST API over SQLite, with bearer tokens for writes (see Bookmark_Api for the routes).
---
---     cd examples && bin/rest_service
---     curl localhost:8080/api/bookmarks
---     curl -X POST localhost:8080/api/bookmarks -H "Authorization: Bearer $TOKEN" \
---          -H 'Content-Type: application/json' -d '{"url": "https://ada-lang.io", "title": "Ada"}'
---
---  The token is printed at start-up. API_SECRET sets the signing secret (otherwise a random one, so tokens
---  last until a restart); DATABASE the SQLite file; PORT and the rest as for every Sparrow server.
---
---  /healthz, /readyz (the database answers) and /metrics are served too. With OTEL_EXPORTER_OTLP_ENDPOINT set
---  (http://localhost:4318 for a local collector), traces go to it.
 with Bookmark_Api;
 with Example_Tls;
 with Sparrow.Crypto;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Health;
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
-with Sparrow.Http.Servers;
-with Sparrow.IO.Process;
+use Sparrow.Http.Routers;
+with Sparrow.IO;
 with Sparrow.Logs;
 with Sparrow.Open_Telemetry;
 

@@ -1,5 +1,3 @@
---  Sparrow.Crypto against published vectors (FIPS 180, RFC 4231, 5869, 7914, 8439, 8032) and, for Argon2id, the
---  reference implementation's command-line tool.
 with Ada.Text_IO; use Ada.Text_IO;
 with Checks; use Checks;
 with Sparrow.Crypto; use Sparrow.Crypto;
@@ -8,7 +6,6 @@ use Sparrow.Crypto.Macs; use Sparrow.Crypto.Signatures;
 
 procedure Crypto_Tests is
 
-   --  The bytes hexadecimal Text spells.
    function Bytes (Text : String) return String is
       function Value (Symbol : Character) return Natural is
         (if Symbol in '0' .. '9' then Character'Pos (Symbol) - Character'Pos ('0')
@@ -22,12 +19,10 @@ procedure Crypto_Tests is
       return Result;
    end Bytes;
 
-   --  The bytes with codes First .. Last.
    function Run (First, Last : Natural) return String is
      ([for Index in 1 .. Last - First + 1 => Character'Val (First + Index - 1)]);
 
 begin
-   --  digests of "abc"
    Equal (To_Hex (Hash (Sha256, "abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "sha256");
    Equal (To_Hex (Hash (Sha256, "")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "sha256 empty");
@@ -43,7 +38,6 @@ begin
           "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1"
           & "7d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923", "blake2b-512");
 
-   --  RFC 4231 cases 1, 2 and 6 (a key longer than the block)
    Equal (To_Hex (Hmac (Sha256, [1 .. 20 => Character'Val (16#0B#)], "Hi There")),
           "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7", "hmac-sha256 1");
    Equal (To_Hex (Hmac (Sha256, "Jefe", "what do ya want for nothing?")),
@@ -67,7 +61,6 @@ begin
           and then not Constant_Time_Equal ("abc", "ab") and then Constant_Time_Equal ("", ""),
           "constant time equal");
 
-   --  RFC 7914 section 11 (PBKDF2-HMAC-SHA256), RFC 5869 case 1, RFC 7914 section 12 (scrypt)
    Equal (To_Hex (Pbkdf2 (Sha256, "passwd", "salt", 1, 32)),
           "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc", "pbkdf2 1 iteration");
    Equal (To_Hex (Pbkdf2 (Sha256, "Password", "NaCl", 80_000, 32)),
@@ -78,14 +71,13 @@ begin
           "fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b373162"
           & "2eaf30d92e22a3886ff109279d9830dac727afb94a83ee6d8360cbdfa2cc0640", "scrypt");
 
-   --  stored passwords: scrypt everywhere, Argon2id where OpenSSL has it (3.2 or later)
    declare
       use Sparrow.Crypto.Passwords;
       Cheap        : constant Cost := (Memory => 1024, Iterations => 2, Lanes => 1);
       Cheap_Scrypt : constant Fallback_Cost := (Log_N => 10, Block_Size => 8, Parallelism => 1);
-      Reference    : constant String :=   --  argon2 saltsaltsaltsalt -id -t 2 -k 1024 -p 1 -e
+      Reference    : constant String :=
         "$argon2id$v=19$m=1024,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$MO33cCFnqSA8SskhR8/i5r/vajJ3mDxwI/Myoh5GZwk";
-      Scrypt_Reference : constant String :=   --  Python's hashlib.scrypt, n=2**10, r=8, p=1, 32 bytes
+      Scrypt_Reference : constant String :=
         "$scrypt$ln=10,r=8,p=1$c2FsdHNhbHRzYWx0c2FsdA$A9lBa6RTbfBovWqamVIqXKovIl4Vk6OZyVojLJmYmSI";
       Salt         : Salt_Bytes;
    begin
@@ -104,7 +96,6 @@ begin
       Check (Verify ("pässword", Hash ("pässword", Salt, Cheap, Cheap_Scrypt)), "password round trip");
 
       if Argon2_Available then
-         --  Argon2id, against the reference implementation (argon2 somesalt -id -t 2 -k 65536 -p 1)
          Equal (To_Hex (Argon2id ("password", "somesalt", 32, Memory => 65_536, Iterations => 2)),
                 "09316115d5cf24ed5a15a31a3ba326e5cf32edc24702987c02b6566f61913cf7", "argon2id");
          Equal (Hash ("correct horse", "saltsaltsaltsalt", Cheap), Reference, "password hash format");
@@ -127,7 +118,6 @@ begin
       end if;
    end;
 
-   --  RFC 8439 2.8.2: ChaCha20-Poly1305
    declare
       Key    : constant Key_Bytes := Run (16#80#, 16#9F#);
       Nonce  : constant Nonce_Bytes := Bytes ("070000004041424344454647");
@@ -148,7 +138,6 @@ begin
       Check (not Valid and then Last = 0, "wrong associated data refused");
    end;
 
-   --  AES-256-GCM round trip and tampering
    declare
       Key    : Key_Bytes;
       Nonce  : Nonce_Bytes;
@@ -179,7 +168,6 @@ begin
       end;
    end;
 
-   --  RFC 8032 7.1 test 1: Ed25519
    declare
       Secret : constant Private_Key := Bytes ("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60");
       Public : constant Public_Key := Public_Of (Secret);
@@ -193,13 +181,11 @@ begin
              "ed25519 refuses");
    end;
 
-   --  the start-up check on the OpenSSL version
    Check (Version_Problem (16#3060_0050#, "OpenSSL 3.6.5") = "" and then Version_Problem (16#3000_000D#, "x") = ""
           and then Version_Problem (16#4010_0000#, "OpenSSL 4.1.0") = "", "openssl 3.0 and later accepted");
    Check (Version_Problem (16#1010_117F#, "OpenSSL 1.1.1w 11 Sep 2023")'Length > 0
           and then Version_Problem (16#2000_0000#, "LibreSSL 3.3.6")'Length > 0, "older openssl refused");
 
-   --  random
    declare
       One, Two : String (1 .. 32);
       Token    : String (1 .. 64);

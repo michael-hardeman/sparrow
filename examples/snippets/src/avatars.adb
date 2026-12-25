@@ -1,11 +1,8 @@
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Multipart; use Sparrow.Http.Multipart;
-with Sparrow.Http.Responses;
+use Sparrow.Http.Multipart;
 
 package body Avatars is
 
-   --  <form method=post enctype=multipart/form-data>
-   --    <input name=user> <input type=file name=avatar>
    procedure Upload
      (Request : Http_Request; Response : in out Http_Response)
    is
@@ -17,7 +14,6 @@ package body Avatars is
          Responses.Fail (Response, Bad_Request);
          return;
       end if;
-      --  Choose the path yourself: never trust the client's file name.
       Save (Fields, "avatar",
             "uploads/" & String (Field (Fields, "user")) & ".png");
       Responses.Send (Response, Created, "saved");

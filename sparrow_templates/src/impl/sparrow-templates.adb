@@ -15,11 +15,8 @@ package body Sparrow.Templates is
    procedure Free is new Ada.Unchecked_Deallocation (Named_Template_List, Named_Template_List_Access);
    procedure Free is new Ada.Unchecked_Deallocation (Reloaded_Directory, Reloaded_Directory_Access);
 
-   Max_Section_Depth : constant := 100;   --  sections nested in one template
-   Max_Stack_Depth   : constant := 256;   --  scopes entered while rendering, partials included
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  compiling
+   Max_Section_Depth : constant := 100;
+   Max_Stack_Depth   : constant := 256;
 
    procedure Add_Operation (This : in out Template; Item : Operation) is begin
       if This.Operations = null or else This.Operation_Total = This.Operations'Last then
@@ -41,20 +38,18 @@ package body Sparrow.Templates is
    function Is_Blank (Symbol : Character) return Boolean is (Symbol in ' ' | ASCII.HT);
 
    procedure Compile (This : in out Template; Source : String; Valid : out Boolean) is
-      Open_Sections : array (1 .. Max_Section_Depth) of Positive;   --  their operations
-      Open_Tags     : array (1 .. Max_Section_Depth) of Positive;   --  where their tags start
+      Open_Sections : array (1 .. Max_Section_Depth) of Positive;
+      Open_Tags     : array (1 .. Max_Section_Depth) of Positive;
       Open_Total    : Natural := 0;
       Position      : Positive;
       Literal_First : Positive;
 
-      --  Fail at Where (a position in Source, counted from 1).
       procedure Refuse (Where : Positive; Why : Compile_Error) is begin
          This.Error_At := Where;
          This.Error    := Why;
          Valid         := False;
       end Refuse;
 
-      --  Source (First .. Last) as a literal operation, unless empty.
       procedure Add_Literal (First : Positive; Last : Natural) is begin
          if Last >= First then
             Add_Operation (This, (Kind => Literal, First => First, Last => Last, Partner => 0));
@@ -86,14 +81,14 @@ package body Sparrow.Templates is
                   Triple    : constant Boolean := Position + 2 <= S'Last and then S (Position + 2) = '{';
                   Closing   : constant String := (if Triple then "}}}" else "}}");
                   Inner     : constant Positive := Position + (if Triple then 3 else 2);
-                  Tag_Last  : Natural := 0;   --  the last character of the closing braces
+                  Tag_Last  : Natural := 0;
                   Sigil     : Character := ' ';
                   Kind      : Operation_Kind;
                   Name_First : Positive;
                   Name_Last  : Natural;
                   Standalone : Boolean;
-                  Line_First : Positive;      --  where the tag's line starts
-                  After      : Positive;      --  past the tag, and past its line when standalone
+                  Line_First : Positive;
+                  After      : Positive;
                begin
                   for Scan in Inner .. S'Last - Closing'Length + 1 loop
                      if S (Scan .. Scan + Closing'Length - 1) = Closing then
@@ -135,10 +130,9 @@ package body Sparrow.Templates is
                               when '/'       => Section_Close,
                               when '>'       => Partial,
                               when '&'       => Raw_Variable,
-                              when '!'       => Literal,   --  a comment: nothing is added
+                              when '!'       => Literal,
                               when others    => (if Triple then Raw_Variable else Variable));
 
-                  --  A section, comment or partial tag alone on its line takes the line with it.
                   Line_First := Tag_First;
                   while Line_First > Literal_First and then Is_Blank (S (Line_First - 1)) loop
                      Line_First := Line_First - 1;
@@ -236,11 +230,8 @@ package body Sparrow.Templates is
       This.Error           := No_Error;
    end Free;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  rendering
-
    procedure Append_Html_Escaped (To : in out Buffer; Text : UTF8_String) is
-      Run_First : Positive := Text'First;   --  characters that need no escape are appended in runs
+      Run_First : Positive := Text'First;
    begin
       for Position in Text'Range loop
          declare
@@ -265,16 +256,13 @@ package body Sparrow.Templates is
 
    type Scope_Stack is array (1 .. Max_Stack_Depth) of Scope;
 
-   --  Where a name leads: its kind, and the scope and single name to ask the data source about it.
    type Resolution is record
       Kind  : Value_Kind := Absent;
       Where : Scope := 0;
-      First : Positive := 1;   --  the last part of the name, in the template's source
+      First : Positive := 1;
       Last  : Natural := 0;
    end record;
 
-   --  Resolve Source (First .. Last), a name, against the scopes Stack (1 .. Depth): its first part in the
-   --  innermost scope that has it, every further part inside the object before it.
    function Resolve
      (Data   : Data_Source'Class;
       Source : String;
@@ -283,7 +271,6 @@ package body Sparrow.Templates is
       Stack  : Scope_Stack;
       Depth  : Positive) return Resolution
    is
-      --  The template compiled from UTF-8 source, and names end at ASCII delimiters: a name is UTF-8 too.
       function Name (From, To : Natural) return UTF8_String is (UTF8_String (Source (From .. To)));
 
       Dot      : Natural := 0;
@@ -301,7 +288,6 @@ package body Sparrow.Templates is
          end if;
       end loop;
 
-      --  The first part, from the innermost scope outward.
       Result := (Kind => Absent, Where => Stack (Depth), First => First, Last => (if Dot = 0 then Last else Dot - 1));
       for Level in reverse 1 .. Depth loop
          Result.Kind := Data.Kind_Of (Stack (Level), Name (Result.First, Result.Last));
@@ -311,7 +297,6 @@ package body Sparrow.Templates is
          end if;
       end loop;
 
-      --  Every further part: inside the object the part before it named.
       Part := (if Dot = 0 then Last + 1 else Dot + 1);
       while Part <= Last loop
          if Result.Kind /= Object then
@@ -348,7 +333,6 @@ package body Sparrow.Templates is
       return null;
    end Find;
 
-   --  Render the operations From .. To of This.
    procedure Render_Range
      (This     : Template;
       From, To : Natural;
@@ -382,7 +366,6 @@ package body Sparrow.Templates is
                               Data.Append_Value (Found.Where, UTF8_String (S (Found.First .. Found.Last)), Into);
                            else
                               Data.Append_Value (Found.Where, UTF8_String (S (Found.First .. Found.Last)), Value);
-                              --  What a data source appends is text: Append_Value takes and gives UTF-8.
                               Append_Html_Escaped (Into, UTF8_String (Content (Value)));
                               Free (Value);
                            end if;
@@ -424,7 +407,7 @@ package body Sparrow.Templates is
                   Index := Item.Partner + 1;
 
                when Section_Close =>
-                  Index := Index + 1;   --  never reached: sections are skipped whole
+                  Index := Index + 1;
 
                when Partial =>
                   if Partials /= null and then Nesting < Max_Partial_Depth then
@@ -462,10 +445,6 @@ package body Sparrow.Templates is
       Render_Template (This, null, Data, Stack, 1, Into, 0);
    end Render;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  libraries
-
-   --  Put a compiled template in the library, which owns it from then on.
    procedure Put (This : in out Library; Name : UTF8_String; Item : Template_Access) is begin
       for Index in 1 .. This.Total loop
          if This.Items (Index).Name.all = String (Name) then
@@ -504,7 +483,6 @@ package body Sparrow.Templates is
       end if;
    end Add;
 
-   --  The whole of a file. Raises what Ada.Directories and Stream_IO raise, and then leaves Into null.
    procedure Read_File (Path : String; Into : out String_Access) is
       use Ada.Streams.Stream_IO;
       use type Ada.Directories.File_Size;
@@ -529,12 +507,10 @@ package body Sparrow.Templates is
          raise;
    end Read_File;
 
-   --  Add a line to the library's failures.
    procedure Note_Failure (This : in out Library; Path : String; Reason : String) is begin
       Append (This.Failures, Path & ": " & Reason & ASCII.LF);
    end Note_Failure;
 
-   --  Add Directory's templates, as Load_Directory says.
    procedure Read_Directory
      (This      : in out Library;
       Directory : String;
@@ -589,7 +565,7 @@ package body Sparrow.Templates is
       end loop;
       End_Search (Search);
    exception
-      when Problem : Name_Error | Use_Error =>   --  no such directory
+      when Problem : Name_Error | Use_Error =>
          Failed := Failed + 1;
          Note_Failure (This, Directory, Ada.Exceptions.Exception_Message (Problem));
    end Read_Directory;
@@ -623,7 +599,6 @@ package body Sparrow.Templates is
 
    function Contains (This : Library; Name : UTF8_String) return Boolean is (Find (This, String (Name)) /= null);
 
-   --  Render from the templates in This as they are.
    procedure Render_Loaded
      (This  : Library;
       Name  : String;
@@ -640,7 +615,6 @@ package body Sparrow.Templates is
       end if;
    end Render_Loaded;
 
-   --  Render from a library of its own, read for this call: tasks rendering at once share nothing that changes.
    procedure Render_Reloaded
      (This  : Library;
       Name  : String;
@@ -653,7 +627,7 @@ package body Sparrow.Templates is
       Valid          : Boolean;
       Loaded, Failed : Natural;
    begin
-      for Index in 1 .. This.Total loop   --  those Add made, or from directories that are not reloaded
+      for Index in 1 .. This.Total loop
          Add (Fresh, Encoding.To_UTF8 (This.Items (Index).Name.all), This.Items (Index).Item.Source.all, Valid);
       end loop;
       while Directory /= null loop

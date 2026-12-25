@@ -5,7 +5,7 @@ package body Iteration with SPARK_Mode => Off is
 
    type Child_Walk is new Node_Iterators.Forward_Iterator with record
       Source : Document_View;
-      Parent : Node_Count;   --  No_Node: nothing to walk
+      Parent : Node_Count;
    end record;
 
    overriding function First (Object : Child_Walk) return Node_Count is
@@ -14,7 +14,6 @@ package body Iteration with SPARK_Mode => Off is
    overriding function Next (Object : Child_Walk; Position : Node_Count) return Node_Count is
      (Next_Sibling (Object.Source.all, Position));
 
-   --  Document is limited, so passed by reference: the view stays good while the caller's document does.
    function Walk (This : Document; Path : UTF8_String; From : Node_Count; Wanted : Kind)
       return Node_Iterators.Forward_Iterator'Class
    is

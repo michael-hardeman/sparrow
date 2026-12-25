@@ -5,7 +5,6 @@ package body Sparrow.Times with SPARK_Mode is
    function Digit (Value : Wide) return Character is (Character'Val (Character'Pos ('0') + Natural (Value)))
       with Pre => Value in 0 .. 9;
 
-   --  Floor division: Ada's "/" rounds toward zero.
    function Floor_Divide (Left : Wide; Right : Wide) return Wide is
      (if Left >= 0 then Left / Right else -((-(Left + 1)) / Right) - 1)
       with Pre => Right > 0;
@@ -16,7 +15,6 @@ package body Sparrow.Times with SPARK_Mode is
       Day   : Wide range 1 .. 31;
    end record;
 
-   --  civil_from_days (Howard Hinnant's algorithm), for days since 1970-01-01.
    function To_Civil (Day : Wide) return Civil_Date
       with Pre => Day in -(10 ** 14) .. 10 ** 14
    is
@@ -26,20 +24,18 @@ package body Sparrow.Times with SPARK_Mode is
       Year_Of_Era  : constant Wide range 0 .. 399 :=
         (Day_Of_Era - Day_Of_Era / 1460 + Day_Of_Era / 36_524 - Day_Of_Era / 146_096) / 365;
       Day_Of_Year  : constant Wide := Day_Of_Era - (365 * Year_Of_Era + Year_Of_Era / 4 - Year_Of_Era / 100);
-      March_Month  : constant Wide := (5 * Day_Of_Year + 2) / 153;   --  0 = March
+      March_Month  : constant Wide := (5 * Day_Of_Year + 2) / 153;
       Day_Of_Month : constant Wide := Day_Of_Year - (153 * March_Month + 2) / 5 + 1;
       Month        : constant Wide := (if March_Month < 10 then March_Month + 3 else March_Month - 9);
    begin
-      --  The algorithm keeps these in range; the clamps spare the proof from knowing it.
       return (Year  => Year_Of_Era + Era * 400 + (if Month <= 2 then 1 else 0),
               Month => Wide'Max (1, Wide'Min (12, Month)),
               Day   => Wide'Max (1, Wide'Min (31, Day_Of_Month)));
    end To_Civil;
 
-   --  days_from_civil, the reverse.
    function From_Civil (Year : Wide; Month : Wide; Day : Wide) return Wide
       with Pre  => Year in 0 .. 9999 and then Month in 1 .. 12 and then Day in 1 .. 31,
-           Post => From_Civil'Result in -800_000 .. 3_000_000   --  years 0 to 9999
+           Post => From_Civil'Result in -800_000 .. 3_000_000
    is
       Shifted_Year : constant Wide := (if Month <= 2 then Year - 1 else Year);
       Era          : constant Wide := Floor_Divide (Shifted_Year, 400);
@@ -58,8 +54,7 @@ package body Sparrow.Times with SPARK_Mode is
          when others         => 31)
       with Pre => Month in 1 .. 12;
 
-   --  A time this unit formats as it is; anything outside is clamped to it first.
-   Limit : constant := 10 ** 17;   --  seconds: far beyond year 9999 either way
+   Limit : constant := 10 ** 17;
 
    ----------------
    -- To_Seconds --
@@ -75,7 +70,6 @@ package body Sparrow.Times with SPARK_Mode is
    function To_Microseconds (Time : Unix_Seconds) return Unix_Microseconds is
      (Unix_Microseconds (Wide (Time) * 1_000_000));
 
-   --  The last Width decimal digits of Value (its magnitude) into Text at First.
    procedure Put (Text : in out String; First : Positive; Width : Positive; Value : Wide)
       with Pre => Width <= 4 and then First in Text'Range and then Text'Last - First >= Width - 1
    is
@@ -113,7 +107,7 @@ package body Sparrow.Times with SPARK_Mode is
    ---------------
 
    function Http_Date (Time : Unix_Seconds) return Http_Date_Text is
-      Day_Names   : constant String := "ThuFriSatSunMonTueWed";   --  1970-01-01 was a Thursday
+      Day_Names   : constant String := "ThuFriSatSunMonTueWed";
       Month_Names : constant String := "JanFebMarAprMayJunJulAugSepOctNovDec";
 
       Clamped : constant Wide := Wide'Max (-Limit, Wide'Min (Limit, Wide (Time)));
@@ -142,7 +136,6 @@ package body Sparrow.Times with SPARK_Mode is
       Next : Integer := Source'First;
       Bad  : Boolean := False;
 
-      --  Exactly Width digits at Next.
       procedure Number (Width : Positive; Value : out Wide)
          with Pre  => Width <= 4 and then Source'Last < Integer'Last and then Next >= Source'First
                       and then Next - 1 <= Source'Last,
@@ -176,7 +169,7 @@ package body Sparrow.Times with SPARK_Mode is
       Year, Month, Day, Hour, Minute, Second : Wide;
       Micros        : Wide := 0;
       Scale         : Wide := 100_000;
-      Offset        : Wide range -1439 .. 1439 := 0;   --  minutes east of UTC
+      Offset        : Wide range -1439 .. 1439 := 0;
       Offset_Hour   : Wide;
       Offset_Minute : Wide;
       West          : Boolean;
@@ -208,7 +201,7 @@ package body Sparrow.Times with SPARK_Mode is
                                    and then Micros + Scale * 10 <= 1_000_000);
             pragma Loop_Variant (Increases => Next);
             Micros := Micros + Scale * (Character'Pos (Source (Next)) - Character'Pos ('0'));
-            Scale  := Scale / 10;   --  digits past the sixth are dropped
+            Scale  := Scale / 10;
             Next   := Next + 1;
          end loop;
       end if;
@@ -236,7 +229,7 @@ package body Sparrow.Times with SPARK_Mode is
         or else Day > Days_In (Year, Month)
         or else Hour > 23
         or else Minute > 59
-        or else Second > 60   --  a leap second reads as the next second
+        or else Second > 60
       then
          return;
       end if;

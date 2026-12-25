@@ -9,10 +9,8 @@ with Sparrow.Console;
 with Sparrow.Encoding;
 with Sparrow.Logs;
 with Sparrow.IO; use Sparrow.IO;
-with Sparrow.IO.Addresses;
-with Sparrow.IO.Events; use Sparrow.IO.Events;
-with Sparrow.IO.Process;
-with Sparrow.IO.Sockets; use Sparrow.IO.Sockets;
+use Sparrow.IO.Events;
+use Sparrow.IO.Sockets;
 with Sparrow.Times; use Sparrow.Times;
 
 procedure IO_Tests is
@@ -122,10 +120,9 @@ begin
    Check (Got = 12 and then Bytes (1 .. 12) = "head:content", "receive pair");
    Send_Pair (Served, "only", "", Got, Failure);
    Check (Got = 4, "send pair with no content");
-   Receive (Client, Bytes, Got, Failure);   --  left unread, closing would reset the connection
+   Receive (Client, Bytes, Got, Failure);
 
    Close (Client);
-   --  Other edges (the send buffer draining) may come first: wait for the close itself, a second at most.
    declare
       Closed_Seen : Boolean := False;
    begin
@@ -138,7 +135,6 @@ begin
    end;
    Receive (Served, Bytes, Got, Failure);
    Check (Got = 0, "end of stream");
-   --  The first send after the close draws the peer's reset; a later one fails on it once it has arrived.
    for Attempt in 1 .. 100 loop
       Send (Served, "x", Got, Failure);
       exit when Got = -1;
@@ -153,7 +149,6 @@ begin
    Close (Loop_One);
    Check (not Is_Open (Loop_One) and then not Is_Open (Wake), "closed");
 
-   --  Logs
    declare
       use Sparrow.Logs;
       function Has (Text, Part : String) return Boolean is (Ada.Strings.Fixed.Index (Text, Part) > 0);
@@ -192,7 +187,6 @@ begin
       Configure (Threshold => Debug, Style => Text);
       Check (Enabled (Debug), "the threshold can be lowered");
 
-      --  Lines built field by field.
       Configure (Threshold => Info, Style => Text);
       declare
          Line : Line_Builder (Capacity => 160);
@@ -205,7 +199,7 @@ begin
          Check (Has (Log_Capture.Find ("request"), "Z INFO    request path=""/a b"" status=200 ms=12.500"),
                 "a built line: the same format as Log");
          Start (Line, Info, "cut");
-         Add (Line, "big", [1 .. 100 => 'y']);   --  its worst case, escaped, does not fit
+         Add (Line, "big", [1 .. 100 => 'y']);
          Add (Line, "small", 1);
          Write (Line);
          Check (Has (Log_Capture.Find ("cut"), "cut small=1 truncated=true"), "a field that might not fit is left out");
@@ -230,7 +224,6 @@ begin
       Log_Capture.Clear;
    end;
 
-   --  The console: UTF-8 bytes as they are, in order with Ada.Text_IO's.
    declare
       use Ada.Text_IO;
       Name     : constant String := "obj/console.txt";
@@ -259,12 +252,10 @@ begin
       end;
    end;
 
-   --  Batched output: log_writer's tasks write to standard error, read back here.
    declare
       use Ada.Strings.Fixed;
       Program : constant String := "bin/log_writer";
 
-      --  Runs log_writer with standard error to a file; checks what it wrote.
       procedure Check_Output (Mode : String) is
          Output_File : constant String := "obj/log_writer_" & Mode & ".txt";
          Arguments   : GNAT.OS_Lib.Argument_List (1 .. 0);
@@ -283,7 +274,6 @@ begin
          while not Ada.Text_IO.End_Of_File (File) loop
             declare
                Read    : constant String := Ada.Text_IO.Get_Line (File);
-               --  Windows writes standard error in text mode: lines end in CR LF there.
                Line    : constant String :=
                  (if Read'Length > 0 and then Read (Read'Last) = ASCII.CR then Read (Read'First .. Read'Last - 1)
                   else Read);
@@ -322,7 +312,6 @@ begin
    Check (Image (Sparrow.IO.Addresses.IPv4 (192, 168, 0, 1)) = "192.168.0.1" and then Image (Any_IPv4) = "0.0.0.0",
           "address images");
 
-   --  IPv6 text: every form RFC 4291 allows is read, the RFC 5952 form is written.
    declare
       function Canonical (Text : String) return String is
          Parsed : IP_Address;
@@ -367,7 +356,6 @@ begin
              "unspecified addresses");
    end;
 
-   --  A dual-stack listener on :: takes clients of both families and reports an IPv4 client as IPv4.
    declare
       Both_Port : constant Port_Number := 18_478;
       Peer      : IP_Address;

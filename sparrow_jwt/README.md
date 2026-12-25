@@ -7,7 +7,7 @@ malformed, makes `Verify` raise.
 
 ```toml
 [[depends-on]]
-sparrow_jwt = "~1.0.0"
+sparrow_jwt = "~2.0.0"
 ```
 
 `with Sparrow.Jwt` gives the whole crate, and its one spec, `src/sparrow-jwt.ads`, is the whole interface:

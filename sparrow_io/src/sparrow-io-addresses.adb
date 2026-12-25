@@ -1,4 +1,5 @@
-package body Sparrow.IO.Addresses with SPARK_Mode is
+separate (Sparrow.IO)
+package body Addresses with SPARK_Mode is
 
    subtype Four_Bytes is Byte_Array (1 .. 4);
 
@@ -27,9 +28,6 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
    function Unmapped (Address : IP_Address) return IP_Address is
      (if Is_Mapped (Address) then From_Bytes (Address.Raw (13 .. 16)) else Address);
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  reading
-
    function Is_Hex (Symbol : Character) return Boolean is (Symbol in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F');
 
    function Hex_Value (Symbol : Character) return Unsigned_16 is
@@ -39,8 +37,6 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
          when 'A' .. 'F' => Character'Pos (Symbol) - Character'Pos ('A') + 10,
          when others     => 0);
 
-   --  Four decimal numbers 0 .. 255 joined by dots. A number with a leading zero ("010") is refused: some
-   --  parsers read it as octal, and an address must mean the same thing to every program that reads it.
    procedure Parse_Quad (Text : String; Into : out Four_Bytes; Valid : out Boolean) is
       Part        : Natural := 0;
       Digits_Seen : Natural := 0;
@@ -75,15 +71,13 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
       end if;
    end Parse_Quad;
 
-   --  Eight groups of one to four hex digits joined by colons; "::" once in place of one or more zero groups;
-   --  the last two groups may be written as a dotted quad.
    procedure Parse_Six (Text : String; Into : out Sixteen_Bytes; Valid : out Boolean)
       with Pre => Text'Last < Positive'Last
    is
       Groups  : Group_Array := [others => 0];
       Count   : Natural := 0;
       Has_Gap : Boolean := False;
-      Gap_At  : Natural := 0;   --  how many groups come before the "::"
+      Gap_At  : Natural := 0;
       Next    : Positive;
    begin
       Into  := [others => 0];
@@ -104,7 +98,7 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
          pragma Loop_Invariant (Count <= 8 and then Gap_At <= Count and then Next >= Text'First);
          pragma Loop_Variant (Increases => Next);
          declare
-            Stop : Positive := Next;   --  one past the group
+            Stop : Positive := Next;
          begin
             while Stop <= Text'Last and then Text (Stop) /= ':' loop
                pragma Loop_Invariant (Stop in Next .. Text'Last);
@@ -115,7 +109,6 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
             end if;
 
             if (for some Index in Next .. Stop - 1 => Text (Index) = '.') then
-               --  A dotted quad: only as the last two groups.
                if Stop <= Text'Last or else Count > 6 then
                   return;
                end if;
@@ -159,7 +152,7 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
                Gap_At  := Count;
                Next    := Stop + 2;
             elsif Stop = Text'Last then
-               return;   --  a colon at the end
+               return;
             else
                Next := Stop + 1;
             end if;
@@ -170,7 +163,6 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
          return;
       end if;
 
-      --  The groups after the gap go to the end.
       for Index in 1 .. Count loop
          pragma Loop_Invariant (Count <= 8 and then Gap_At <= Count);
          declare
@@ -212,19 +204,15 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
       end if;
    end Parse_Address;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  writing
-
    Hex_Digits : constant String (1 .. 16) := "0123456789abcdef";
 
-   --  A group in hex without leading zeros.
    function Group_Image (Value : Unsigned_16) return String
       with Post => Group_Image'Result'First = 1 and then Group_Image'Result'Length in 1 .. 4
    is
       Result : String (1 .. 4) := "0000";
       Last   : Natural := 0;
    begin
-      for Position in reverse 0 .. 3 loop   --  the hex digit's place, most significant first
+      for Position in reverse 0 .. 3 loop
          pragma Loop_Invariant (Last <= 3 - Position);
          declare
             Digit : constant Unsigned_16 := Shift_Right (Value, 4 * Position) and 15;
@@ -257,7 +245,6 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
       & Decimal_Image (Raw (4)))
       with Post => Quad_Image'Result'Length in 7 .. 15;
 
-   --  Eight groups in the RFC 5952 form.
    function Six_Image (Groups : Group_Array) return String
       with Post => Six_Image'Result'First = 1 and then Six_Image'Result'Length <= 39
    is
@@ -277,8 +264,6 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
          Last := Last + Part'Length;
       end Put;
    begin
-      --  The longest run of zero groups (the first, when two are as long) is written "::", if it is at
-      --  least two groups long (RFC 5952, 4.2).
       for Group in Groups'Range loop
          pragma Loop_Invariant
            (Current_Length <= Group - 1 and then Current_Start + Current_Length = Group
@@ -336,4 +321,4 @@ package body Sparrow.IO.Addresses with SPARK_Mode is
             Unsigned_16 (Address.Raw (2 * Group - 1)) * 256 + Unsigned_16 (Address.Raw (2 * Group))]);
    end Image;
 
-end Sparrow.IO.Addresses;
+end Addresses;

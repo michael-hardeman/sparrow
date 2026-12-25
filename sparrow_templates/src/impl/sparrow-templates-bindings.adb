@@ -9,7 +9,6 @@ package body Bindings is
    function Named (Item : Binding; Within : Scope; Name : UTF8_String) return Boolean is
      (Item.Owner = Within and then Item.Name /= null and then Item.Name.all = String (Name));
 
-   --  The binding of Name in Within that is not a list item; 0 when there is none.
    function Find (This : Binding_Set; Within : Scope; Name : UTF8_String) return Natural is begin
       for Index in 1 .. This.Total loop
          if Named (This.Items (Index), Within, Name) and then This.Items (Index).Kind /= Item_Binding then
@@ -36,7 +35,6 @@ package body Bindings is
       This.Items (This.Total) := Item;
    end Append;
 
-   --  Drop every binding of Name in Within: the one replacing them follows.
    procedure Forget (This : in out Binding_Set; Within : Scope; Name : UTF8_String) is
       Kept : Natural := 0;
    begin
@@ -75,7 +73,7 @@ package body Bindings is
    function Add_Item (This : in out Binding_Set; Name : UTF8_String; Within : Scope := Top_Scope) return Scope is
       Existing : constant Natural := Find (This, Within, Name);
    begin
-      if Existing /= 0 then   --  something else of that name (an empty list among them) gives way to the list
+      if Existing /= 0 then
          Forget (This, Within, Name);
       end if;
       This.Scope_Total := This.Scope_Total + 1;

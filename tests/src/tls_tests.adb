@@ -1,10 +1,8 @@
 with Checks; use Checks;
 with Sparrow.IO; use Sparrow.IO;
-with Sparrow.IO.Process;
-with Sparrow.IO.Sockets; use Sparrow.IO.Sockets;
+use Sparrow.IO.Sockets;
 with Sparrow.Tls; use Sparrow.Tls;
 
---  A TLS server on a non-blocking socket in one task, a client on a blocking socket in the other.
 procedure Tls_Tests is
    Port : constant Port_Number := 18_474;
 
@@ -13,8 +11,6 @@ procedure Tls_Tests is
    Failure     : Error;
    Ready       : Boolean;
 
-   --  Echoes what it receives, upper-cased, until the client ends the session. A real server waits for
-   --  socket events where this one naps.
    task Server is
       entry Serve;
       entry Finished (Clean : out Boolean);
@@ -76,7 +72,6 @@ procedure Tls_Tests is
       end loop;
    end Server;
 
-   --  One client conversation; Greeting comes back upper-cased when the handshake succeeds.
    procedure Converse (Using : Context; Host : String; Expect_Success : Boolean; Name : String) is
       Socket  : Descriptor;
       Channel : Session;

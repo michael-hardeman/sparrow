@@ -6,33 +6,13 @@ with Interfaces; use type Interfaces.Unsigned_8;
 with Checks; use Checks;
 with Log_Capture;
 with Sparrow.Logs;
-with Sparrow.Http.Log;
+with Sparrow.Http; use Sparrow.Http;
+use Sparrow.Http.Parser;
 with Http_Test_Handlers; use Http_Test_Handlers;
 with Sparrow.Buffers; use Sparrow.Buffers;
-with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Parser; use Sparrow.Http.Parser;
 with Sparrow.Chunked; use type Sparrow.Chunked.Decoder_State;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
-with Sparrow.Http.Routers;
-with Sparrow.Http.Compression;
-with Sparrow.Http.Cors;
-with Sparrow.Http.Ranges;
-with Sparrow.Http.Event_Streams;
-with Sparrow.Http.Frames;
-with Sparrow.Http.Limits;
-with Sparrow.Http.Multipart;
-with Sparrow.Http.Multipart_Scanning;
-with Sparrow.Http.Route_Patterns;
-with Sparrow.Http.Session_Envelope;
-with Sparrow.Http.Sessions;
-with Sparrow.Http.Servers;
-with Sparrow.Http.Streams;
-with Sparrow.Http.Websockets;
-with Sparrow.Http.Static;
 with Sparrow.IO; use Sparrow.IO;
-with Sparrow.IO.Process;
-with Sparrow.IO.Sockets; use Sparrow.IO.Sockets;
+use Sparrow.IO.Sockets;
 with Sparrow.Encoding;
 with Sparrow.Tls;
 with Zlib_Check;
@@ -44,16 +24,12 @@ procedure Http_Tests is
 
    function Contains (Text, Part : String) return Boolean is (Ada.Strings.Fixed.Index (Text, Part) > 0);
 
-   --  OK for a complete head, 100 for an incomplete one, else the status it is refused with.
    function Status_Of (Request : String; Within_Limits : Parser.Limits := Default_Limits) return Status_Code is
       Head : constant Request_Head := Parse_Head (Request, Within_Limits);
    begin
       return (case Head.Outcome is when Complete => OK, when Incomplete => 100, when Invalid => Head.Status);
    end Status_Of;
 
-   ---------------------------------------------------------------------------------------------------------------
-
-   --  A chunked body decoded as it would arrive, Step bytes at a time: its bytes, or "!" and the status.
    function Decoded (Framed : String; Step : Positive := 1_000_000; Limit : Body_Size := 1000) return String is
       package Chunking renames Sparrow.Chunked;
       Chunks   : Chunking.Decoder := Chunking.New_Decoder (Limit, Max_Framing => 200);
@@ -180,13 +156,10 @@ procedure Http_Tests is
       Chunk_Tests;
    end Parser_Tests;
 
-   ---------------------------------------------------------------------------------------------------------------
-
-   --  WebSocket frames, from RFC 6455 5.7.
    procedure Frame_Tests is
       use Sparrow.Http.Frames;
 
-      Hello : constant String :=   --  a masked text frame, "Hello"
+      Hello : constant String :=
         ([Character'Val (16#81#), Character'Val (16#85#), Character'Val (16#37#), Character'Val (16#FA#),
                 Character'Val (16#21#), Character'Val (16#3D#), Character'Val (16#7F#), Character'Val (16#9F#),
                 Character'Val (16#4D#), Character'Val (16#51#), Character'Val (16#58#)]);
@@ -274,7 +247,7 @@ procedure Http_Tests is
    end Static_Tests;
 
    procedure Request_And_Router_Tests is
-      Routes  : Routers.Router (8);   --  hides the server's
+      Routes  : Routers.Router (8);
       Request : Requests.Request;
       Bytes   : Buffer;
       Valid   : Boolean;
@@ -287,7 +260,6 @@ procedure Http_Tests is
          Requests.Load (Request, Bytes, Valid);
       end Load;
 
-      --  What the matched route's handler answers to the current request: which handler it is.
       function Answer_Of (Match : Routers.Route_Match) return String is
          Response : Responses.Response;
       begin
@@ -366,7 +338,6 @@ procedure Http_Tests is
       Check (Requests.Integer_Parameter (Request, "slug") = 7, "integer capture");
       Check (Requests.Integer_Parameter (Request, "none", Default => -1) = -1, "integer capture, absent: the default");
 
-      --  a JSON body, parsed into a document sized to it
       Load ("POST /articles/7 HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Type: application/json" & CRLF
             & "Content-Length: 38" & CRLF & CRLF & "{""a"": [1, 2, {""c"": true}], ""b"": ""x,y""}");
       declare
@@ -402,9 +373,6 @@ procedure Http_Tests is
       Routers.Free (Routes);
    end Request_And_Router_Tests;
 
-   ---------------------------------------------------------------------------------------------------------------
-
-   --  The proved scanners, on what the client controls: malformed input is reported, never raised.
    procedure Scanner_Tests is
       use Sparrow.Encoding;
       package Patterns renames Sparrow.Http.Route_Patterns;
@@ -528,9 +496,6 @@ procedure Http_Tests is
       Responses.Free (Answer);
    end Response_Tests;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  Sessions, CSRF, CORS and multipart, on requests parsed from text.
-
    procedure Limit_Tests is
       Allowed     : Boolean;
       Retry_After : Natural;
@@ -583,7 +548,6 @@ procedure Http_Tests is
          Check (Valid, "a test request parses");
       end Load;
 
-      --  The head Response would send.
       function Head_Of (Response : in out Responses.Response) return String is
          Head : Buffer;
       begin
@@ -593,7 +557,6 @@ procedure Http_Tests is
          end return;
       end Head_Of;
 
-      --  The value of the session cookie a response sets; "" for none.
       function Cookie_Set (Head : String) return String is
          First : constant Natural := Ada.Strings.Fixed.Index (Head, "Set-Cookie: session=");
       begin
@@ -606,7 +569,6 @@ procedure Http_Tests is
       Cookie : Buffer;
       Token  : String (1 .. 24);
    begin
-      --  Sessions: a new one, saved, comes back with its values and token.
       Load (Get_Text ("/"));
       declare
          Session  : Sessions.Session := Visits.Load (Request);
@@ -652,7 +614,6 @@ procedure Http_Tests is
       Load (Get_Text ("/", "Cookie: session=!!!not-base64" & CRLF));
       Check (not Sessions.Has (Visits.Load (Request), "user"), "a garbage cookie gives a new session");
 
-      --  CSRF: header or form field, and only this session's token.
       Load (Get_Text ("/", "Cookie: session=" & Content (Cookie) & CRLF & "X-CSRF-Token: " & Token & CRLF));
       Check (Sessions.Csrf_Valid (Visits.Load (Request), Request), "CSRF token in the header");
       Load ("POST / HTTP/1.1" & CRLF & "Host: x" & CRLF & "Cookie: session=" & Content (Cookie) & CRLF
@@ -684,7 +645,6 @@ procedure Http_Tests is
          Check (not Sessions.Has (Session, "user"), "a session of an older generation is logged out");
       end;
 
-      --  Rotating the secret: a cookie sealed with the previous one is read, and sealed again.
       Load (Get_Text ("/", "Cookie: session=" & Content (Cookie) & CRLF));
       declare
          Session  : Sessions.Session := Rotated.Load (Request);
@@ -703,11 +663,9 @@ procedure Http_Tests is
       end;
       Check (not Sessions.Has (Rotated.Load (Request), "nothing"), "rotation: a session with no values");
 
-      --  A table store: the cookie is only an id.
       declare
          First_Id, Second_Id : Buffer;
 
-         --  Saves Session; the cookie set, if any.
          function Saved (Session : in out Sessions.Session) return String is
             Response : Responses.Response;
          begin
@@ -774,7 +732,6 @@ procedure Http_Tests is
          Free (Second_Id);
       end;
 
-      --  CORS.
       Load (Get_Text ("/api", "Origin: https://app.example" & CRLF));
       declare
          Response : Responses.Response;
@@ -815,7 +772,6 @@ procedure Http_Tests is
       Check (Cors.Listed ("https://b.example", "*") and then not Cors.Listed ("", "*")
              and then not Cors.Listed ("https://B.example", "https://b.example"), "CORS origin lists");
 
-      --  Multipart.
       declare
          Body_Text : constant String :=
            "preamble" & CRLF
@@ -872,15 +828,12 @@ procedure Http_Tests is
       Free (Cookie);
    end Helper_Tests;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  A live server, spoken to over a socket.
-
    Port : constant Port_Number := 18_475;
 
    type Client is limited record
       Socket  : Descriptor := No_Descriptor;
       Channel : Tls.Session;
-      Pending : Buffer;   --  received and not yet returned
+      Pending : Buffer;
    end record;
 
    Trust : Tls.Context;
@@ -911,7 +864,7 @@ procedure Http_Tests is
       Failure : Error;
       Sent    : Natural := 0;
    begin
-      while Sent < Data'Length loop   --  a send may take only part (TLS: one record)
+      while Sent < Data'Length loop
          if Tls.Is_Active (This.Channel) then
             Tls.Send (This.Channel, Data (Data'First + Sent .. Data'Last), Done, Result);
             exit when Result /= Tls.Done;
@@ -924,7 +877,6 @@ procedure Http_Tests is
       end loop;
    end Send;
 
-   --  More bytes into Pending; False at the end of the stream (or after the 5 s timeout).
    function Receive_More (This : in out Client) return Boolean is
       Into    : String (1 .. 65_536);
       Count   : Integer;
@@ -944,7 +896,6 @@ procedure Http_Tests is
       return Count > 0;
    end Receive_More;
 
-   --  The next whole response (head and Content-Length body); "" if the connection ended first.
    function Next_Response (This : in out Client; No_Body : Boolean := False) return String is
    begin
       loop
@@ -1024,7 +975,6 @@ procedure Http_Tests is
       end Finished;
    end Server_Task;
 
-   --  Wait until something listens on Port.
    procedure Await_Server is
       Socket  : Descriptor;
       Failure : Error;
@@ -1042,12 +992,10 @@ procedure Http_Tests is
    function Image (Value : Long_Long_Integer) return String is
      (Ada.Strings.Fixed.Trim (Value'Image, Ada.Strings.Left));
 
-   --  Chunked and streamed request bodies; Web is open, and left open.
    procedure Body_Tests (Web : in out Client; Mode : String) is
       Post_Head : constant String := " HTTP/1.1" & CRLF & "Host: h" & CRLF;
       Chunked   : constant String := "Transfer-Encoding: chunked" & CRLF & CRLF;
 
-      --  Size bytes of a pattern, and what Upload_Sum answers for them.
       function Pattern (Size : Natural) return String_Access is
          Bytes : constant String_Access := new String (1 .. Size);
       begin
@@ -1069,7 +1017,6 @@ procedure Http_Tests is
       Payload : String_Access := Pattern (3_000_000);
       Errors  : constant Natural := Body_Errors.Total;
    begin
-      --  Chunked, buffered: decoded before the handler runs.
       Send (Web, "POST /echo" & Post_Head & Chunked & "5" & CRLF & "hello" & CRLF & "6;x=y" & CRLF & " world" & CRLF
                  & "0" & CRLF & "T: 1" & CRLF & CRLF & Get ("/hello"));
       Equal (Body_Of (Next_Response (Web)), "hello world", Mode & "a chunked body, decoded");
@@ -1081,7 +1028,6 @@ procedure Http_Tests is
       Send (Web, "0" & CRLF & CRLF);
       Check (Body_Of (Next_Response (Web)) = Payload (1 .. 300_000), Mode & "a 300 kB chunked body");
 
-      --  Streamed: the handler reads 3 MB 4 KiB at a time, more slowly than it comes.
       Send (Web, "POST /upload" & Post_Head & "Content-Length: 3000000" & CRLF & CRLF);
       Send (Web, Payload.all);
       Equal (Body_Of (Next_Response (Web)), Summary (Payload.all), Mode & "a 3 MB streamed body");
@@ -1099,7 +1045,6 @@ procedure Http_Tests is
       Equal (Body_Of (Next_Response (Web)), "5 495", Mode & "the streamed body after 100 Continue");
       Equal (Body_Of (Exchange (Web, Get ("/hello"))), "hello", Mode & "the connection carries on after them");
 
-      --  A multipart upload written to disk as it arrives.
       declare
          Boundary : constant String := "BoUnDaRy42";
          Form_Type : constant String := "Content-Type: multipart/form-data; boundary=" & Boundary & CRLF;
@@ -1113,7 +1058,6 @@ procedure Http_Tests is
            & CRLF & CRLF & "x" & CRLF & "--BoUnDa" & CRLF & "--" & Boundary & "--" & CRLF;
          Total    : constant Natural := Before'Length + 1_000_000 + After'Length;
 
-         --  The files Save_Stream left in obj/.
          function Leftovers return Natural is
             use Ada.Directories;
             Search : Search_Type;
@@ -1161,7 +1105,6 @@ procedure Http_Tests is
       end;
       Free (Payload);
 
-      --  Bodies that end early or run long.
       Close (Web);
       Open (Web, Mode = "https: ");
       Send (Web, "POST /upload-part" & Post_Head & "Content-Length: 1000" & CRLF & CRLF & "0123456789abcdef");
@@ -1207,7 +1150,6 @@ procedure Http_Tests is
       Open (Web, Mode = "https: ");
    end Body_Tests;
 
-   --  One session against a running server; Secure speaks TLS.
    procedure Converse (Secure : Boolean) is
       Mode : constant String := (if Secure then "https: " else "http: ");
       Web  : Client;
@@ -1224,7 +1166,6 @@ procedure Http_Tests is
       Equal (Body_Of (Exchange (Web, Get ("/who/ada%20lovelace"))), "worker ada lovelace", Mode & "on a worker");
       Equal (Body_Of (Exchange (Web, Get ("/here/x"))), "reactor x", Mode & "On_Reactor");
 
-      --  Three requests in one write: answered in order on one connection.
       Send (Web, Get ("/slow/1") & Get ("/here/2") & Get ("/who/3"));
       Equal (Body_Of (Next_Response (Web)), "worker 1", Mode & "pipelined 1 (slow)");
       Equal (Body_Of (Next_Response (Web)), "reactor 2", Mode & "pipelined 2 waits its turn");
@@ -1247,7 +1188,6 @@ procedure Http_Tests is
 
       Body_Tests (Web, Mode);
 
-      --  gzip, decided per response.
       declare
          Takes  : constant String := "Accept-Encoding: br, gzip;q=0.8" & CRLF;
          Zipped : constant String := Exchange (Web, Get ("/text", Takes));
@@ -1268,7 +1208,6 @@ procedure Http_Tests is
          when Zlib_Check.Not_Gzip => Check (False, Mode & "gzip when the client takes it: zlib refused it");
       end;
 
-      --  Ranges of a static file.
       declare
          use Ada.Streams.Stream_IO;
          File : File_Type;
@@ -1303,7 +1242,6 @@ procedure Http_Tests is
          end;
       end;
 
-      --  A rate limit, per client: the server is Behind_Proxy, so X-Forwarded-For names the client.
       declare
          From : constant String := "X-Forwarded-For: 192.0.2." & (if Secure then "2" else "1") & CRLF;
       begin
@@ -1360,7 +1298,6 @@ procedure Http_Tests is
       Close (Web);
    end Converse;
 
-   --  Everything received up to and including Marker; "" if the connection ended first.
    function Read_Until (This : in out Client; Marker : String) return String is begin
       loop
          declare
@@ -1378,11 +1315,9 @@ procedure Http_Tests is
       end loop;
    end Read_Until;
 
-   --  Whether the server closes the connection (rather than sending more, or nothing for 5 s).
    function Ends (This : in out Client) return Boolean is
      (This.Pending.Length = 0 and then not Receive_More (This));
 
-   --  A client frame: masked unless told otherwise.
    function Frame (Opcode : Natural; Payload : String; Final : Boolean := True; Masked : Boolean := True)
      return String
    is
@@ -1405,7 +1340,6 @@ procedure Http_Tests is
       return Header & (if Masked then Mask else "") & Body_Of_Frame;
    end Frame;
 
-   --  The next server frame as its opcode (one character) then its payload; "" if the connection ended.
    function Next_Frame (This : in out Client) return String is begin
       loop
          declare
@@ -1446,7 +1380,6 @@ procedure Http_Tests is
       return False;
    end Wait_For;
 
-   --  Streams, event streams and WebSockets against a running server.
    procedure Push_Tests (Secure : Boolean) is
       Mode       : constant String := (if Secure then "https: " else "http: ");
       Upgrade    : constant String :=
@@ -1467,7 +1400,7 @@ procedure Http_Tests is
             Open (Web, Secure);
             Send (Web, Get (Path));
             declare
-               Answer : constant String := Read_Until (Web, CRLF & "0" & CRLF & CRLF);   --  the last chunk
+               Answer : constant String := Read_Until (Web, CRLF & "0" & CRLF & CRLF);
             begin
                Check (Contains (Answer, "Transfer-Encoding: chunked" & CRLF)
                       and then not Contains (Answer, "Content-Length")
@@ -1482,7 +1415,7 @@ procedure Http_Tests is
          Read_Stream ("/count-here");
       end;
 
-      declare   --  an event stream, sent to from this task
+      declare
          Web : Client;
       begin
          Open (Web, Secure);
@@ -1498,7 +1431,7 @@ procedure Http_Tests is
          Check (Wait_For (No_Watcher'Access), Mode & "a client that leaves drops out of the group");
       end;
 
-      declare   --  a WebSocket conversation
+      declare
          Web : Client;
       begin
          Open (Web, Secure);
@@ -1552,7 +1485,7 @@ procedure Http_Tests is
          Expect_Close (Frame (8, Close_Frame (1000) (2 .. 3)), 1000, "a client's close is echoed");
       end;
 
-      declare   --  refused handshakes
+      declare
          Web : Client;
       begin
          Open (Web, Secure);
@@ -1563,7 +1496,6 @@ procedure Http_Tests is
       end;
    end Push_Tests;
 
-   --  The value of header Name in a response's head; "" without one.
    function Header_Of (Answer, Name : String) return String is
       Start : constant Natural := Ada.Strings.Fixed.Index (Answer, CRLF & Name & ": ");
       Stop  : Natural;
@@ -1575,7 +1507,6 @@ procedure Http_Tests is
       return Answer (Start + Name'Length + 4 .. Stop - 1);
    end Header_Of;
 
-   --  Request ids, traces and the access log, against a running plain server.
    procedure Trace_Tests is
       Web    : Client;
       Parent : constant String := "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
@@ -1598,8 +1529,6 @@ procedure Http_Tests is
                 and then Log_Capture.Find ("request_id=from-the-proxy.7 trace_id=", "path=/hello") /= "",
                 "a caller's request id is kept");
       end;
-      --  Behind a proxy, the client is the last X-Forwarded-For entry, written canonically; anything that is not
-      --  an address leaves the connection's own peer.
       for Case_Number in 1 .. 6 loop
          declare
             Forwarded : constant String :=
@@ -1732,7 +1661,7 @@ procedure Http_Tests is
          Converse (Secure => True);
          Push_Tests (Secure => True);
 
-         declare   --  a client that never finishes its handshake
+         declare
             Socket  : Descriptor;
             Failure : Error;
             Bytes   : String (1 .. 16);

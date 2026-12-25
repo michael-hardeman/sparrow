@@ -6,14 +6,14 @@ ids with W3C trace context, and an access log.
 
 ```toml
 [[depends-on]]
-sparrow_http = "~1.0.0"
+sparrow_http = "~2.0.0"
 ```
 
 ## A server
 
 ```ada
 --  hello_pages.ads: handlers live in a library-level package, so routes take 'Access
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
+with Sparrow.Http; use Sparrow.Http.Routers;
 
 package Hello_Pages is
    procedure Greet (Request : Http_Request; Response : in out Http_Response);
@@ -22,8 +22,6 @@ end Hello_Pages;
 --  hello_pages.adb
 with Sparrow; use Sparrow;
 with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Requests;
-with Sparrow.Http.Responses;
 
 package body Hello_Pages is
    procedure Greet (Request : Http_Request; Response : in out Http_Response) is
@@ -34,9 +32,7 @@ end Hello_Pages;
 
 --  hello.adb
 with Hello_Pages;
-with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Routers; use Sparrow.Http.Routers;
-with Sparrow.Http.Servers;
+with Sparrow.Http; use Sparrow.Http; use Sparrow.Http.Routers;
 
 procedure Hello is
    Routes : Router (Capacity => 8);
@@ -143,9 +139,13 @@ Add (Routes, Post, "/upload", Upload'Access, Body_Mode => Streamed);
 
 ## Packages
 
+`with Sparrow.Http` gives every package below, and its one spec, `src/sparrow-http.ads`, is their whole interface.
+The bodies are in `src/impl`.
+
 | Package | What it does |
 |---|---|
 | `Sparrow.Http` | Methods, status codes, media types, `Connection_Id`, `Trace_Context` |
+| `.Identifiers` | The parts of `Connection_Id` and `Trace_Context`, for the server's own packages |
 | `.Routers` | Routes (`/articles/:slug`, `/static/*file`) to handler procedures or `Route_Handler` objects |
 | `.Requests` | Method, path, query, headers, cookies, form fields, `Json_Body`; checked-text and integer helpers |
 | `.Responses` | `Send`, `Send_Bytes`, `Fail`, `Redirect`, `Set_Header`, `Set_Cookie`, `Begin_Content`, `Begin_Stream` |

@@ -5,7 +5,7 @@ run-time errors (SPARK silver): no input makes them raise, read out of bounds or
 
 ```toml
 [[depends-on]]
-sparrow_json = "~1.0.0"
+sparrow_json = "~2.0.0"
 ```
 
 `with Sparrow.Json` gives the whole crate, and its one spec, `src/sparrow-json.ads`, is the whole

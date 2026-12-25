@@ -16,8 +16,8 @@ package body Sparrow.Json with SPARK_Mode is
       Valid   : out Boolean;
       Options : Parse_Options := Default_Options)
    is
-      Next   : Positive := Source'First; --  the next unread character of Source
-      Failed : Boolean := False;         --  malformed, or over a capacity: the rest is skipped
+      Next   : Positive := Source'First;
+      Failed : Boolean := False;
 
       ------------
       -- At_End --
@@ -36,7 +36,6 @@ package body Sparrow.Json with SPARK_Mode is
       -- Sizes_Hold --
       ----------------
 
-      --  The sizes every step keeps within the document's capacities.
       function Sizes_Hold return Boolean is
         (Source'First >= 1 and then Source'Last < Positive'Last and then This.Text_Capacity < Positive'Last
          and then This.Node_Total <= This.Node_Capacity and then This.Text_Length <= This.Text_Capacity
@@ -131,7 +130,6 @@ package body Sparrow.Json with SPARK_Mode is
       -- Hex_Quad --
       --------------
 
-      --  The four hexadecimal digits of a \u escape.
       procedure Hex_Quad (Result : out Natural)
          with Pre  => Sizes_Hold,
               Post => Sizes_Hold
@@ -166,7 +164,6 @@ package body Sparrow.Json with SPARK_Mode is
       -- Unicode_Escape --
       --------------------
 
-      --  After a backslash and 'u': one escaped code point, joining a surrogate pair.
       procedure Unicode_Escape
          with Pre  => Sizes_Hold,
               Post => Sizes_Hold
@@ -198,7 +195,7 @@ package body Sparrow.Json with SPARK_Mode is
 
                Put_Utf8 (16#1_0000# + (High - 16#D800#) * 1024 + (Low - 16#DC00#));
             when 16#DC00# .. 16#DFFF# =>
-               Failed := True;   --  a lone low surrogate
+               Failed := True;
             when 0 =>
                if Options.Allow_Nul then
                   Put (ASCII.NUL);
@@ -214,7 +211,6 @@ package body Sparrow.Json with SPARK_Mode is
       -- Parse_String --
       ------------------
 
-      --  At the opening quote: the string's decoded text.
       procedure Parse_String (Result : out Span)
          with Pre  => Sizes_Hold,
               Post => Sizes_Hold
@@ -346,7 +342,6 @@ package body Sparrow.Json with SPARK_Mode is
       is
          First : constant Positive := This.Text_Length + 1;
 
-         --  Copy the current character into the number's text.
          procedure Take
             with Pre  => Sizes_Hold and then not At_End,
                  Post => Sizes_Hold and then Next > Next'Old and then This.Text_Length >= This.Text_Length'Old
@@ -379,7 +374,6 @@ package body Sparrow.Json with SPARK_Mode is
             Take;
          end if;
 
-         --  the integer part: 0, or a digit other than 0 and then any digits
          if At_End or else Current not in '0' .. '9' then
             Failed := True;
             return;
@@ -421,7 +415,6 @@ package body Sparrow.Json with SPARK_Mode is
       -- Parse_Value --
       -----------------
 
-      --  One value and, for arrays and objects, everything inside it.
       procedure Parse_Value (Depth : Natural; Item : out Node_Count)
          with Subprogram_Variant => (Decreases => Max_Depth - Depth),
               Pre  => Sizes_Hold and then Depth <= Max_Depth,
@@ -451,7 +444,7 @@ package body Sparrow.Json with SPARK_Mode is
                   return;
                end if;
 
-               Next := Next + 1;   --  the opening bracket
+               Next := Next + 1;
                Skip_Whitespace;
                if not At_End and then Current = Closing then
                   Next := Next + 1;
@@ -465,7 +458,7 @@ package body Sparrow.Json with SPARK_Mode is
                      and then This.Node_Total >= This.Node_Total'Loop_Entry);
                   pragma Loop_Variant (Increases => Next);
                   if Depth = Max_Depth then
-                     Failed := True;   --  nested too deeply
+                     Failed := True;
                      return;
                   end if;
 
@@ -556,7 +549,6 @@ package body Sparrow.Json with SPARK_Mode is
    -- Text_Of --
    -------------
 
-   --  The text a span names, or "" when it is empty or outside the document's text.
    function Text_Of (This : Document; Item : Span) return String is
      (if Item.Last < Item.First
          or else Item.Last > This.Text_Length
@@ -575,8 +567,6 @@ package body Sparrow.Json with SPARK_Mode is
    -- Value --
    -----------
 
-   --  The bare conversions below are sound: the document's text is only ever written by Parse, which accepts
-   --  a string only once Valid_Utf8 has passed it, and writes numbers as ASCII.
    function Value (This : Document; Item : Node_Count) return UTF8_String is
      (if Exists (This, Item) then UTF8_String (Text_Of (This, This.Nodes (Item).Value)) else "");
 
@@ -611,8 +601,6 @@ package body Sparrow.Json with SPARK_Mode is
    -- Get_Float --
    ---------------
 
-   --  The text was checked against JSON's number grammar by Parse, which is within what 'Value reads; what
-   --  'Value can still refuse is a magnitude Long_Float cannot hold.
    procedure Convert (Image : String; Value : out Long_Float; Valid : out Boolean);
    procedure Convert (Image : String; Value : out Long_Float; Valid : out Boolean) with SPARK_Mode => Off is
    begin
@@ -641,7 +629,6 @@ package body Sparrow.Json with SPARK_Mode is
    -- First_Child --
    -----------------
 
-   --  Links only ever point forward to nodes parsed later; anything else reads as no node.
    function First_Child (This : Document; Item : Node_Count) return Node_Count is
      (if Exists (This, Item)
          and then This.Nodes (Item).First_Child > Item
@@ -728,7 +715,6 @@ package body Sparrow.Json with SPARK_Mode is
    -- Find --
    ----------
 
-   --  One step of a path from Current: an element position in an array, otherwise a member name.
    function Step (This : Document; Current : Node_Count; Name : UTF8_String) return Node_Count is
       Position : Natural := 0;
    begin
@@ -742,7 +728,7 @@ package body Sparrow.Json with SPARK_Mode is
          for Symbol of Name loop
             pragma Loop_Invariant (Position < 10 ** 8);
             Position := Position * 10 + (Character'Pos (Symbol) - Character'Pos ('0'));
-            exit when Position >= 10 ** 8;   --  longer than any document can be
+            exit when Position >= 10 ** 8;
          end loop;
          return Element (This, Current, Position);
       end if;
@@ -758,7 +744,7 @@ package body Sparrow.Json with SPARK_Mode is
       elsif Path (Path'Last) = '.' then
          return No_Node;
       end if;
-      Start := Path'First;   --  only now: an empty string's bounds need not be Positive
+      Start := Path'First;
       for Index in Path'Range loop
          pragma Loop_Invariant (Start in Path'First .. Index);
          if Path (Index) = '.' or else Index = Path'Last then
@@ -798,7 +784,6 @@ package body Sparrow.Json with SPARK_Mode is
       return (if Valid then Result else Default);
    end Integer_Value;
 
-   --  Outside SPARK as Get_Float's conversion is: a function must be shown to end, and 'Value is not analysed.
    function Float_Value
      (This : Document; Path : UTF8_String; Default : Long_Float := 0.0; From : Node_Count := Root)
       return Long_Float
@@ -899,7 +884,6 @@ package body Sparrow.Json with SPARK_Mode is
      (Sparrow.Encoding.Decimal_Image (Long_Long_Integer (Value)))
       with Post => Image'Result'Length <= 20;
 
-   --  "must be from 1 to 100", "must be at least 1", "must be at most 100".
    function Range_Problem (Rule_Of : Rule) return String is
      (if Rule_Of.Most = Long_Long_Integer'Last
       then "must be at least " & Sparrow.Encoding.Decimal_Image (Rule_Of.Least)
@@ -909,7 +893,6 @@ package body Sparrow.Json with SPARK_Mode is
            & Sparrow.Encoding.Decimal_Image (Rule_Of.Most))
       with Post => Range_Problem'Result'Length <= 100;
 
-   --  "must be 1 to 200 bytes", "must have at most 10 elements".
    function Bounds_Problem (Rule_Of : Rule) return String
       with Post => Bounds_Problem'Result'Length <= 100
    is

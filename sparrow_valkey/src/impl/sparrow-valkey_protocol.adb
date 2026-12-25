@@ -2,7 +2,6 @@ package body Sparrow.Valkey_Protocol with SPARK_Mode is
 
    CRLF : constant String := [ASCII.CR, ASCII.LF];
 
-   --  The CR of the first CRLF at or after From; 0 when there is none.
    function Line_End (Data : String; From : Positive) return Natural
       with Pre  => Data'Last < Positive'Last - 2 and then From >= Data'First,
            Post => Line_End'Result = 0
@@ -27,7 +26,6 @@ package body Sparrow.Valkey_Protocol with SPARK_Mode is
       end case;
    end record;
 
-   --  An optional '-' then 1 to 18 digits.
    function Number_Of (Text : String) return Parsed_Number
       with Pre => Text'First >= 1 and then Text'Last < Positive'Last
    is
@@ -61,7 +59,7 @@ package body Sparrow.Valkey_Protocol with SPARK_Mode is
 
       declare
          Line : constant Span := (First => Position + 1, Last => Last_Line - 1);
-         Next : constant Positive := Last_Line + 2;   --  after the line's CRLF
+         Next : constant Positive := Last_Line + 2;
       begin
          case Data (Position) is
             when '+' =>
@@ -93,7 +91,7 @@ package body Sparrow.Valkey_Protocol with SPARK_Mode is
                   elsif Count.Value > Max_Bulk_Length then
                      return Malformed_Element;
                   elsif Next > Data'Last or else Long_Long_Integer (Data'Last - Next) < Count.Value + 1 then
-                     return Incomplete_Element;   --  the text and its CRLF are not all here
+                     return Incomplete_Element;
                   end if;
                   declare
                      Text_Last : constant Natural := Next + Natural (Count.Value) - 1;
@@ -113,8 +111,8 @@ package body Sparrow.Valkey_Protocol with SPARK_Mode is
 
    function Scan (Data : String) return Scan_Result is
       Position : Positive := Data'First;
-      Pending  : Long_Long_Integer := 1;   --  elements still to read
-      Total    : Long_Long_Integer := 0;   --  elements the lists have announced
+      Pending  : Long_Long_Integer := 1;
+      Total    : Long_Long_Integer := 0;
    begin
       if Data'Length = 0 then
          return (Outcome => Waiting);

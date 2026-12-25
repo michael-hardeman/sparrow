@@ -8,7 +8,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
       and then (for all Offset in 0 .. Text'Length - 1 =>
                   Lower (Text (Text'First + Offset)) = Lower (Name (Name'First + Offset))));
 
-   --  RFC 9110 5.6.2.
    function Is_Token (Symbol : Character) return Boolean is
      (Symbol in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9'
               | '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' | '^' | '_' | '`' | '|' | '~');
@@ -25,7 +24,7 @@ package body Sparrow.Client_Wire with SPARK_Mode is
    function Split_Url (Url : String) return Url_Parts is
       Rejected       : constant Url_Parts := (Valid => False);
       Secure         : Boolean;
-      Rest           : Positive;   --  the first byte after "://"
+      Rest           : Positive;
       Authority_Last : Natural;
       Host_First     : Positive;
       Host_Last      : Natural;
@@ -146,7 +145,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
    -- Parse_Head --
    ----------------
 
-   --  The line feed that ends the head's blank line; 0 when it has not arrived.
    function Head_End (Answer : String) return Natural
       with Post => Head_End'Result = 0
                    or else (Head_End'Result in Answer'Range and then Answer (Head_End'Result) = ASCII.LF)
@@ -165,7 +163,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
       return 0;
    end Head_End;
 
-   --  The first line feed from From on; Last is one.
    function Next_Line_Feed (Answer : String; From, Last : Positive) return Positive
       with Pre  => From in Answer'Range and then Last in From .. Answer'Last and then Answer (Last) = ASCII.LF,
            Post => Next_Line_Feed'Result in From .. Last and then Answer (Next_Line_Feed'Result) = ASCII.LF
@@ -179,7 +176,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
       return Last;
    end Next_Line_Feed;
 
-   --  A Content-Length value: digits only.
    procedure Parse_Length (Answer : String; Item : Span; Value : out Body_Size; Valid : out Boolean)
       with Pre => Within (Item, Answer)
    is
@@ -200,7 +196,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
       end loop;
    end Parse_Length;
 
-   --  Whether the last coding of a Transfer-Encoding value is chunked.
    function Ends_Chunked (Answer : String; Item : Span) return Boolean
       with Pre => Within (Item, Answer) and then Answer'Last < Positive'Last
    is
@@ -254,7 +249,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
          Line_Last := (if Feed > Position and then Answer (Feed - 1) = ASCII.CR then Feed - 2 else Feed - 1);
 
          if not Status_Seen then
-            --  HTTP/1.x SSS, then a space and a reason or nothing.
             if Line_Last - Position < 11
               or else Answer (Position .. Position + 6) /= "HTTP/1."
               or else Answer (Position + 7) not in '0' | '1'
@@ -277,7 +271,7 @@ package body Sparrow.Client_Wire with SPARK_Mode is
 
          else
             if Answer (Position) in ' ' | ASCII.HT or else Header_Total = Max_Headers then
-               return (Outcome => Invalid);   --  a folded line, or too many
+               return (Outcome => Invalid);
             end if;
             declare
                Colon : Positive := Position;
@@ -321,7 +315,7 @@ package body Sparrow.Client_Wire with SPARK_Mode is
          end if;
 
          if Feed = Last_Feed then
-            return (Outcome => Invalid);   --  no blank line before the end: cannot happen, as Head_End found one
+            return (Outcome => Invalid);
          end if;
          Position := Feed + 1;
       end loop;

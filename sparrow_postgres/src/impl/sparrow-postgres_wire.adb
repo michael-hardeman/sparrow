@@ -147,7 +147,6 @@ package body Sparrow.Postgres_Wire with SPARK_Mode is
    -- Float_4_Value --
    ------------------
 
-   --  Unchecked_Conversion is not in SPARK; the spec's Post is what callers rely on.
    function Float_4_Value (Bits : Unsigned_32) return Long_Float with SPARK_Mode => Off is
       function To_Float is new Ada.Unchecked_Conversion (Unsigned_32, Float);
       Value : constant Float := To_Float (Bits);
@@ -193,7 +192,7 @@ package body Sparrow.Postgres_Wire with SPARK_Mode is
 
    function Element_Count (Data : String; Item : Field) return Natural is begin
       if not Inside (Data, Item) or else Item.Length < Array_Header or else Word (Data, Item.Position) = 0 then
-         return 0;   --  empty arrays have zero dimensions and no header beyond them
+         return 0;
       end if;
       return Natural (Unsigned_32'Min (Word (Data, Item.Position + 12), Unsigned_32 (Natural'Last)));
    end Element_Count;

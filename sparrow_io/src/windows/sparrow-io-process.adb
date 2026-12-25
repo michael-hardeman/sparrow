@@ -1,13 +1,11 @@
---  The process on Windows: Winsock start-up, the system clocks, the console.
---
---  UNTESTED: written from the Windows SDK headers, compiled but never run (no Windows machine was at hand).
 with Ada.Environment_Variables;
 with GNAT.OS_Lib;
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 with System.Multiprocessors;
 
-package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_Up => null) is
+separate (Sparrow.IO)
+package body Process with SPARK_Mode => Off, Refined_State => (Start_Up => null) is
 
    procedure GetSystemTimePreciseAsFileTime (Time : access Unsigned_64)
       with Import, Convention => Stdcall, External_Name => "GetSystemTimePreciseAsFileTime";
@@ -16,7 +14,6 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
    function WSAStartup (Version : Unsigned_16; Data : System.Address) return int
       with Import, Convention => Stdcall, External_Name => "WSAStartup";
 
-   --  100-nanosecond ticks from 1601-01-01 to 1970-01-01
    Unix_Epoch_Ticks : constant := 116_444_736_000_000_000;
 
    function Microseconds_Now return Long_Long_Integer is
@@ -44,7 +41,6 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
       end if;
    end Sleep;
 
-   --  Text, at most 64 KiB of it, indexed from 1.
    function Normalized (Text : String) return Environment_Text is
       Kept : constant Natural := Natural'Min (Text'Length, 65_536);
       Copy : constant String (1 .. Kept) := Text (Text'First .. Text'First + Kept - 1);
@@ -66,12 +62,11 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
    function Processor_Count return Positive is (Positive (System.Multiprocessors.Number_Of_CPUs));
 
    procedure Prepare_Networking (Ready : out Boolean) is
-      Data : aliased String (1 .. 512);   --  WSADATA, which the call fills and nothing here reads
+      Data : aliased String (1 .. 512);
    begin
       Ready := WSAStartup (16#0202#, Data'Address) = 0;
    end Prepare_Networking;
 
-   --  Winsock has no per-process limit on sockets to raise.
    procedure Raise_Descriptor_Limit (Limit : out Natural) is begin
       Limit := 1_000_000;
    end Raise_Descriptor_Limit;
@@ -99,4 +94,4 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
       GNAT.OS_Lib.OS_Exit (Code);
    end Stop;
 
-end Sparrow.IO.Process;
+end Process;

@@ -5,7 +5,7 @@ project Sparrow_Io is
    for Library_Name use "Sparrow_Io";
    for Library_Version use Project'Library_Name & ".so." & Sparrow_Io_Config.Crate_Version;
 
-   --  One body per platform for each spec in src/.
+   --  One body per platform for Sparrow.IO and each package nested in it.
    type Host_OS is ("linux", "macos", "windows", "freebsd", "openbsd", "unknown");
    Host : Host_OS := Sparrow_Io_Config.Alire_Host_OS;
 

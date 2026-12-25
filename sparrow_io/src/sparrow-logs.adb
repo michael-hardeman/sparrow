@@ -3,7 +3,7 @@ with Ada.Finalization;
 with Ada.Task_Identification;
 with Ada.Unchecked_Deallocation;
 with Sparrow.Encoding;
-with Sparrow.IO.Process;
+with Sparrow.IO;
 with Sparrow.Metrics;
 with Sparrow.Times;
 
@@ -29,7 +29,6 @@ package body Sparrow.Logs is
    function Is_Clean (Text : String) return Boolean is
      (for all Symbol of Text => Symbol not in Field_Start | Field_Middle);
 
-   --  Copied once when nothing needs replacing, the usual case.
    function Make (Name : String; Kind : Character; Value : String) return Fields is
      (if Is_Clean (Name) and then Is_Clean (Value) then Fields (Field_Start & Name & Field_Middle & Kind & Value)
       else Fields (Field_Start & Clean (Name) & Field_Middle & Kind & Clean (Value)));
@@ -57,9 +56,6 @@ package body Sparrow.Logs is
       Sink_Now := To;
    end Set_Sink;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  formatting, in one pass into a buffer sized for the worst case (every byte escaped as \u00XX)
-
    Hex : constant String := "0123456789abcdef";
 
    procedure Put (Into : in out String; Last : in out Natural; Part : String) with Inline is begin
@@ -72,8 +68,6 @@ package body Sparrow.Logs is
       Into (Last) := Symbol;
    end Put;
 
-   --  Text inside a JSON string. Text that is not UTF-8 has its bytes above 127 escaped as code points, so the
-   --  line stays valid JSON.
    procedure Put_Json (Into : in out String; Last : in out Natural; Text : String) is
       Valid : constant Boolean := (for all Symbol of Text => Symbol < Character'Val (128))
                                   or else Encoding.Valid_Utf8 (Text);
@@ -105,7 +99,6 @@ package body Sparrow.Logs is
       end loop;
    end Put_Json;
 
-   --  A value in a text line: bare when it is plain, quoted and escaped otherwise.
    procedure Put_Text_Value (Into : in out String; Last : in out Natural; Text : String) is begin
       if Text'Length > 0
         and then (for all Symbol of Text => Symbol in '!' .. '~' and then Symbol not in '"' | '=' | '\')
@@ -118,7 +111,6 @@ package body Sparrow.Logs is
       end if;
    end Put_Text_Value;
 
-   --  A message in a text line: as it is, but with control characters escaped, so it stays one line.
    procedure Put_Message (Into : in out String; Last : in out Natural; Text : String) is begin
       if (for all Symbol of Text => Symbol >= ' ' and then Symbol /= Character'Val (127)) then
          Put (Into, Last, Text);
@@ -133,7 +125,6 @@ package body Sparrow.Logs is
    Level_Columns : constant array (Level) of String (1 .. 8) :=
      [Debug => "DEBUG   ", Info => "INFO    ", Warning => "WARNING ", Error => "ERROR   "];
 
-   --  The timestamp, from a per-task copy of all but its milliseconds, remade once a second.
    Cached_Second : Long_Long_Integer := Long_Long_Integer'First with Thread_Local_Storage;
    Cached_Head   : String (1 .. 20) := "0000-00-00T00:00:00." with Thread_Local_Storage;
 
@@ -184,7 +175,6 @@ package body Sparrow.Logs is
          Put_Message (Into, Last, Message);
       end if;
 
-      --  Each field: Field_Start, the name, Field_Middle, the kind, the value.
       while Position <= Items'Last and then Items (Position) = Field_Start loop
          declare
             Name_Last  : Natural := Position;
@@ -233,7 +223,6 @@ package body Sparrow.Logs is
       end if;
    end Format_Into;
 
-   --  Room for any line of this message and these fields: six bytes for each escaped byte, plus the fixed parts.
    function Worst_Length (Message : String; Details : Fields) return Positive is
      (96 + 6 * Message'Length + 8 * Details'Length);
 
@@ -263,10 +252,7 @@ package body Sparrow.Logs is
       end if;
    end Format_Line;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  lines built field by field
-
-   Line_Close : constant := 32;   --  kept free for the end of a line: ' truncated=true' or ',"truncated":true}'
+   Line_Close : constant := 32;
 
    procedure Start (This : in out Line_Builder; At_Level : Level; Message : String) is begin
       This.Last      := 0;
@@ -293,7 +279,6 @@ package body Sparrow.Logs is
       end if;
    end Start;
 
-   --  Whether a field of these sizes surely fits; marks the line truncated when not.
    function Room_For (This : in out Line_Builder; Name_Length, Value_Length : Natural) return Boolean is begin
       if not This.Active then
          return False;
@@ -345,7 +330,7 @@ package body Sparrow.Logs is
    function Milliseconds_Image (Value : Duration) return String is
       Micro : constant Long_Long_Integer := Long_Long_Integer (Value * 1_000_000);
       Whole : constant String := Encoding.Decimal_Image (abs Micro / 1000);
-      Part  : constant String := Encoding.Decimal_Image (abs Micro mod 1000 + 1000);   --  "1xyz"
+      Part  : constant String := Encoding.Decimal_Image (abs Micro mod 1000 + 1000);
    begin
       return (if Micro < 0 then "-" else "") & Whole & "." & Part (Part'First + 1 .. Part'Last);
    end Milliseconds_Image;
@@ -378,24 +363,20 @@ package body Sparrow.Logs is
       end if;
    end Write;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  batched output to standard error
-
    Buffered      : Boolean := True with Atomic;
    Dropping      : Boolean := False with Atomic;
    Flush_Every   : Duration := 0.05 with Atomic;
 
    Shard_Capacity : constant := 16_384;
-   Longest_Line   : constant := Shard_Capacity / 2;   --  longer lines are written on their own
+   Longest_Line   : constant := Shard_Capacity / 2;
    Max_Shards     : constant := 32;
 
-   type Text_Access is access String;   --  a shard's buffers, kept for the program's life
+   type Text_Access is access String;
 
    Dropped_Lines : constant Metrics.Counter :=
      Metrics.New_Counter ("sparrow_log_lines_dropped_total",
                           "Log lines dropped because the output did not keep up (LOG_OVERFLOW=drop).");
 
-   --  Wakes the flusher early, and counts drops not reported yet.
    protected Signal is
       procedure Wake;
       entry Wait;
@@ -425,12 +406,10 @@ package body Sparrow.Logs is
       end Take_Drops;
    end Signal;
 
-   --  Lines waiting to be written: an active buffer that tasks append to, and a spare the flusher swaps in.
    protected type Shard is
-      --  Appended is False when there was no room and the line was not dropped: wait with Append.
       procedure Try_Append (Line : String; Urgent : Boolean; Appended : out Boolean);
       entry Append (Line : String; Urgent : Boolean);
-      procedure Take (Full : out Text_Access; Length : out Natural);   --  only under Output
+      procedure Take (Full : out Text_Access; Length : out Natural);
       procedure Give_Back (Spare : Text_Access);
    private
       entry Wait_Room (Line : String; Urgent : Boolean);
@@ -442,7 +421,6 @@ package body Sparrow.Logs is
 
    protected body Shard is
 
-      --  Wakes the flusher on an urgent line, and once as the buffer passes half full.
       procedure Copy (Line : String; Urgent : Boolean) is
          Before : constant Natural := Used;
       begin
@@ -489,7 +467,6 @@ package body Sparrow.Logs is
          end if;
       end Append;
 
-      --  Opens once the flusher has swapped the full buffer out; Line is at most half a buffer.
       entry Wait_Room (Line : String; Urgent : Boolean) when Used <= Shard_Capacity / 2 is begin
          Copy (Line, Urgent);
       end Wait_Room;
@@ -513,7 +490,6 @@ package body Sparrow.Logs is
 
    end Shard;
 
-   --  Kept apart, so that tasks appending to different shards do not share cache lines.
    type Padding is array (1 .. 128) of Character;
    type Separate_Shard is record
       Before : Padding;
@@ -524,7 +500,6 @@ package body Sparrow.Logs is
    Shard_Table : array (1 .. Max_Shards) of Separate_Shard;
    Shard_Count : Positive := 1;
 
-   --  Each task's shard, chosen on its first line.
    My_Shard : Natural := 0 with Thread_Local_Storage;
 
    protected Shard_Picker is
@@ -540,7 +515,6 @@ package body Sparrow.Logs is
       end Next;
    end Shard_Picker;
 
-   --  Held while writing to standard error, so that batches and long lines never mix.
    protected Output is
       entry Seize;
       procedure Release;
@@ -558,7 +532,6 @@ package body Sparrow.Logs is
       end Release;
    end Output;
 
-   --  Every shard's lines out, then a word about lines dropped. Only under Output.
    procedure Write_Shards is
       Full    : Text_Access;
       Length  : Natural;
@@ -585,7 +558,6 @@ package body Sparrow.Logs is
       Output.Release;
    end Flush;
 
-   --  Writes the shards out until the main program has finished, then once more.
    task type Flusher;
 
    task body Flusher is
@@ -621,7 +593,6 @@ package body Sparrow.Logs is
       end Start;
    end Starter;
 
-   --  Lines a task logs after the flusher has gone (the main program finished first) are written at the end.
    type Last_Flush is new Ada.Finalization.Limited_Controlled with null record;
    overriding procedure Finalize (This : in out Last_Flush);
    overriding procedure Finalize (This : in out Last_Flush) is
@@ -635,7 +606,6 @@ package body Sparrow.Logs is
       if not Buffered then
          IO.Process.Log (Line);
       elsif Line'Length >= Longest_Line then
-         --  After the lines already buffered, so that a task's lines stay in order.
          Output.Seize;
          Write_Shards;
          IO.Process.Write_Error (Line & ASCII.LF);
@@ -652,7 +622,7 @@ package body Sparrow.Logs is
          begin
             Shard_Table (My_Shard).Item.Try_Append (Line, Urgent, Appended);
             if not Appended then
-               Shard_Table (My_Shard).Item.Append (Line, Urgent);   --  waits for room
+               Shard_Table (My_Shard).Item.Append (Line, Urgent);
             end if;
          end;
       end if;
@@ -670,8 +640,6 @@ package body Sparrow.Logs is
       Flush_Every   := Flush_Interval;
       Dropping      := On_Overflow = Drop;
    end Configure_Output;
-
-   ---------------------------------------------------------------------------------------------------------------
 
    procedure Log (At_Level : Level; Message : String; Details : Fields := No_Fields) is
       Target : constant Sink := Sink_Now;

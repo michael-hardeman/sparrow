@@ -7,7 +7,7 @@ All notable changes to the Sparrow crates. The crates are versioned together. Th
 
 ### Upgrading from 1.0.0
 
-Eight crates are now one package each, with their former child packages nested inside it. Names stay the same, so
+Ten crates are now one package each, with their former child packages nested inside it. Names stay the same, so
 only `with` clauses change: name the crate's package once, and keep any `use` clauses.
 
 ```ada
@@ -21,6 +21,8 @@ with Sparrow.Crypto; use Sparrow.Crypto.Passwords;
 
 | `with` | Gives |
 |---|---|
+| `Sparrow.IO` | `Addresses`, `Sockets`, `Events`, `Process` |
+| `Sparrow.Http` | `Routers`, `Requests`, `Responses`, `Servers`, `Static`, `Compression`, `Ranges`, `Streams`, `Event_Streams`, `Websockets`, `Sessions`, `Bodies`, `Limits`, `Cors`, `Multipart`, `Log`, `Health`, `Spans`, `Parser`, `Http_2`, `Hpack`, `Frames`, `Route_Patterns`, `Multipart_Scanning`, `Session_Envelope`, `Identifiers` |
 | `Sparrow.Crypto` | `Random`, `Hashes`, `Macs`, `Ciphers`, `Key_Derivation`, `Passwords`, `Public_Keys`, `Signatures` |
 | `Sparrow.Json` | `Writers`, `Builders`, `Iteration` |
 | `Sparrow.Jwt` | `Key_Sets` |
@@ -30,8 +32,9 @@ with Sparrow.Crypto; use Sparrow.Crypto.Passwords;
 | `Sparrow.Templates` | `Bindings` (with `Add_Rows`), `Json_Data` |
 | `Sparrow.Valkey` | `Sessions`, `Limits` |
 
-`Sparrow.Tls` (in `sparrow_crypto`), `Sparrow.Postgres_Wire` and `Sparrow.Valkey_Protocol` are still packages of
-their own, and the other crates are laid out as before.
+`Sparrow.Tls` (in `sparrow_crypto`), `Sparrow.Logs`, `Sparrow.Metrics` and `Sparrow.Console` (in `sparrow_io`),
+`Sparrow.Postgres_Wire` and `Sparrow.Valkey_Protocol` are still packages of their own, and the other crates are laid
+out as before.
 
 ### Security
 
@@ -41,6 +44,9 @@ their own, and the other crates are laid out as before.
 
 ### Added
 
+- `sparrow_crypto`: `Sparrow.Proof_Of_Work`, a captcha without a third party: signed challenges the browser solves
+  with SHA-256, each solution accepted once (spent in the `Stores.Bucket_Store` given to `To_Key`, such as
+  `Http.Limits.Memory_Buckets` or the Valkey store).
 - `sparrow_core`: `Encoding.Next_Line` reads text line by line (LF or CRLF), and `Encoding.Trimmed` strips blanks
   from the ends of a `UTF8_String`.
 - `sparrow_io`: `Sparrow.Console`, `Put` and `Put_Line` for `UTF8_String`. `Ada.Text_IO` encodes such text a second
@@ -57,6 +63,21 @@ their own, and the other crates are laid out as before.
 ### Changed
 
 - **Breaking:** the packages listed above are nested, no longer child units.
+- **Breaking:** `sparrow_http`: `Sparrow.Http.Hpack_Tables` is no longer part of the interface. `Connection_Id` and
+  `Trace_Context` are subtypes of the private types in `Sparrow.Http.Identifiers`, which also has their parts.
+  `Websockets.On_Open` and `On_Close` are no longer null procedures; they still do nothing unless overridden.
+- `sparrow_http`: `Servers.Configuration.Workers` defaults to `Servers.Default_Workers`, twice the processors and
+  at least 8, in place of 8, for handlers that wait on databases and other servers. Handlers that never block may
+  run faster with fewer: set `WORKERS`.
+- `sparrow_crypto`, `sparrow_postgres`: on macOS, OpenSSL and libpq are linked from Homebrew's `openssl` and `libpq`
+  without setting `LIBRARY_PATH`. OpenSSL 4 is supported.
+- Examples: `SITE_ROOT` names the folder each example serves its files from, and `RELOAD_TEMPLATES=on` reloads
+  `todo_app` and `forum` templates for every page. `forum` asks for a proof of work before registering, starting a
+  topic or replying, so those forms need JavaScript.
+- Guides: `GETTING_STARTED.md` asks for `sparrow_http^2.0.0` and shows how to build against a clone of the
+  repository. `SNIPPETS.md` has a spam check (proof of work) snippet; `GETTING_STARTED.md` covers `BEHIND_PROXY`
+  and template reloading.
+- Sources carry no comments except section headers. The crate READMEs describe each interface.
 - More is proved in SPARK: the parser of stored password hashes, and the sizing of JSON request bodies. The key,
   JWKS, response compression, static file and Postgres value interfaces state their guarantees as contracts.
 

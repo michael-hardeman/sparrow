@@ -1,5 +1,3 @@
---  The AWS counterpart of tests/demo_server's /hello, for a like-for-like benchmark (tests/bench/run.sh).
---  Port 18477; MAX sets Max_Connection (default 64).
 with Ada.Environment_Variables;
 with AWS.Config.Set;
 with AWS.Response;

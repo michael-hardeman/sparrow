@@ -162,6 +162,17 @@ Needs `sparrow_http`.
 Behind a proxy, set `BEHIND_PROXY=on` so the client is read from `X-Forwarded-For`. For limits counted
 across several servers, see the Valkey snippet.
 
+## Spam checks (proof of work)
+
+Needs `sparrow_http` and `sparrow_crypto`.
+
+@include src/spam_checks.ads src/spam_checks.adb
+
+The browser fetches `/challenge`, counts a nonce up from 0 until the SHA-256 of `challenge.nonce` starts with
+`Bits` zero bits, and sends `challenge.nonce` as the form's `work` field (the forum example's `public/work.js`
+does this). Each solution is accepted once. Several servers share the spent solutions through
+`Sparrow.Valkey.Limits.Buckets` and need the same `WORK_SECRET`.
+
 ## Logs, metrics and health checks
 
 Needs `sparrow_http`. Every request is already logged (one access-log line, with its request id), counted and
@@ -212,7 +223,7 @@ Inside a handler, `Spans.Start (Request, "load user")` adds a span of your own, 
 | `HOST` | `127.0.0.1` | Address to listen on: `0.0.0.0` for every IPv4 interface, `::` for IPv4 and IPv6 |
 | `PORT` | `8080` | Port |
 | `REACTORS` | one per processor | Tasks that own the connections |
-| `WORKERS` | `8` | Tasks that run handlers which may block |
+| `WORKERS` | twice the processors, at least 8 | Tasks that run handlers which may block |
 | `ACCESS_LOG` | `on` | One log line per request |
 | `TRUST_TRACE` | `on` | Keep the `X-Request-Id` and `traceparent` a request arrives with; `off` when clients reach the server directly |
 | `BEHIND_PROXY` | `off` | Read the client's address from `X-Forwarded-For` (only when every request comes through the proxy) |

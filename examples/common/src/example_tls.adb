@@ -1,4 +1,4 @@
-with Sparrow.IO.Process;
+with Sparrow.IO;
 with Sparrow.Logs;
 
 package body Example_Tls is

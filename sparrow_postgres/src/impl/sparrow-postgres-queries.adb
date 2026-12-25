@@ -8,7 +8,6 @@ package body Queries with SPARK_Mode => Off is
 
    use Ada.Strings.Unbounded;
 
-   --  A float as a person writes it: no exponent for ordinary sizes, no trailing zeros.
    function Float_Image (Number : Long_Float) return String is
       package Float_Text is new Ada.Text_IO.Float_IO (Long_Float);
       Text : String (1 .. 64);
@@ -60,7 +59,7 @@ package body Queries with SPARK_Mode => Off is
          Fetch (This, Result);
       exception
          when Connection_Error =>
-            Discard_Unsent (This);   --  wrong parameters leave the pipeline unsendable: start the next one clean
+            Discard_Unsent (This);
             raise;
       end;
    end Query;
@@ -68,9 +67,6 @@ package body Queries with SPARK_Mode => Off is
    procedure Query (This : in out Connection; Prepared : Statement; Result : out Statement_Result) is begin
       Query (This, Prepared, No_Parameter_Values, Result);
    end Query;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  Rows
 
    function Number (This : Row) return Positive is (This.Position);
 
@@ -113,7 +109,6 @@ package body Queries with SPARK_Mode => Off is
    function Has_Element (Position : Row) return Boolean is
      (Position.Db /= null and then Position.Position in 1 .. Position.Result.Row_Count);
 
-   --  In a package of its own, so that First and Next are primitive of the iterator only (Row is tagged too).
    package Walking is
       type Row_Walk is new Row_Iterators.Forward_Iterator with record
          Db     : Connection_View;
@@ -128,10 +123,7 @@ package body Queries with SPARK_Mode => Off is
    end Walking;
 
    function Rows (This : Connection; Result : Statement_Result) return Row_Iterators.Forward_Iterator'Class is
-     (Walking.Row_Walk'(Db => This'Unrestricted_Access, Result => Result));   --  Connection is limited: by reference
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  Result_Reader
+     (Walking.Row_Walk'(Db => This'Unrestricted_Access, Result => Result));
 
    function Reader (This : Connection; Result : Statement_Result) return Result_Reader is
      ((Db => This'Unrestricted_Access, Result => Result, Position => 0));
@@ -159,7 +151,6 @@ package body Queries with SPARK_Mode => Off is
    function Is_Null (From : Result_Reader; Column : Positive) return Boolean is
      (From.Position = 0 or else Is_Null (Current (From, Column)));
 
-   --  Binary results: decode the types a page shows, and fall back to the raw bytes.
    function Text (From : Result_Reader; Column : Positive) return UTF8_String is
       Item : constant Postgres.Field := Current (From, Column);
       Kind : constant Type_Oid := Column_Type (From.Db.all, From.Result, Column);

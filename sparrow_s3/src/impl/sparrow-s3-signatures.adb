@@ -28,7 +28,7 @@ package body Signatures is
    end Uri_Encode;
 
    function Amz_Date (Time : Times.Unix_Seconds) return String is
-      Text : constant Times.Rfc3339_Text := Times.Rfc3339 (Times.To_Microseconds (Time));   --  2013-05-24T00:00:00.000Z
+      Text : constant Times.Rfc3339_Text := Times.Rfc3339 (Times.To_Microseconds (Time));
    begin
       return Text (1 .. 4) & Text (6 .. 7) & Text (9 .. 10) & "T" & Text (12 .. 13) & Text (15 .. 16)
              & Text (18 .. 19) & "Z";
@@ -40,7 +40,6 @@ package body Signatures is
    type Text_Array is array (Positive range <>) of Unbounded_String;
    procedure Sort is new Ada.Containers.Generic_Array_Sort (Positive, Unbounded_String, Text_Array);
 
-   --  The pieces of Text between Separator.
    function Split (Text : String; Separator : Character) return Text_Array is
       Count : constant Natural := Ada.Strings.Fixed.Count (Text, [1 => Separator]) + 1;
       Parts : Text_Array (1 .. Count);
@@ -58,7 +57,6 @@ package body Signatures is
       return Parts;
    end Split;
 
-   --  "name:value" lines, each name lower case and each value trimmed, sorted; empty lines dropped.
    function Canonical_Headers (Headers : String) return Text_Array is
       Lines  : constant Text_Array := Split (Headers, ASCII.LF);
       Result : Text_Array (1 .. Lines'Length);
@@ -107,7 +105,7 @@ package body Signatures is
          declare
             Pairs : Text_Array := Split (Query, '&');
          begin
-            for Index in Pairs'Range loop   --  "name" alone is "name="
+            for Index in Pairs'Range loop
                if Ada.Strings.Unbounded.Index (Pairs (Index), "=") = 0 then
                   Append (Pairs (Index), '=');
                end if;

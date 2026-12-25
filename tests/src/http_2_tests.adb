@@ -6,23 +6,15 @@ with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;
 with GNAT.OS_Lib;
 with Checks; use Checks;
-with Sparrow.Http.Static;
+with Sparrow.Http; use Sparrow.Http;
+use Sparrow.Http.Http_2;
 with Http_Test_Handlers; use Http_Test_Handlers;
 with Sparrow.Buffers; use Sparrow.Buffers;
-with Sparrow.Http.Routers;
-with Sparrow.Http.Servers;
 with Sparrow.IO; use Sparrow.IO;
-with Sparrow.IO.Process;
-with Sparrow.IO.Sockets; use Sparrow.IO.Sockets;
+use Sparrow.IO.Sockets;
 with Sparrow.Tls;
-with Sparrow.Http; use Sparrow.Http;
-with Sparrow.Http.Hpack;
-with Sparrow.Http.Http_2; use Sparrow.Http.Http_2;
-with Sparrow.Http.Parser;
 with Sparrow.Times; use Sparrow.Times;
 
---  HPACK against RFC 7541's examples; the HTTP/2 session frame by frame, after the cases of h2spec (the HTTP/2
---  conformance suite); then a live server, over plain TCP and TLS, through libcurl.
 procedure Http_2_Tests is
 
    CRLF : constant String := ASCII.CR & ASCII.LF;
@@ -47,10 +39,6 @@ procedure Http_2_Tests is
       return Result;
    end From_Hex;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  HPACK
-
-   --  The fields of a decoded block, as "name: value" lines.
    function Decoded (Table : in out Hpack.Decoder; Block : String; Result : out Hpack.Outcome) return String is
       Text   : String (1 .. 4096);
       Last   : Natural;
@@ -79,7 +67,6 @@ procedure Http_2_Tests is
       Date_1   : constant String := "date: Mon, 21 Oct 2013 20:13:21 GMT" & LF;
       Location : constant String := "location: https://www.example.com" & LF;
    begin
-      --  C.3: requests without Huffman coding; C.4: the same with it. One table each, across the three.
       Equal (Decoded (Plain, From_Hex ("828684410f7777772e6578616d706c652e636f6d"), Result),
              ":method: GET" & LF & ":scheme: http" & LF & ":path: /" & LF & ":authority: www.example.com" & LF,
              "RFC 7541 C.3.1");
@@ -99,7 +86,6 @@ procedure Http_2_Tests is
              ":method: GET" & LF & ":scheme: https" & LF & ":path: /index.html" & LF
              & ":authority: www.example.com" & LF & "custom-key: custom-value" & LF, "RFC 7541 C.4.3");
 
-      --  C.6: responses with Huffman coding and evictions (the example's table is 256 bytes).
       Equal (Decoded (Answers, From_Hex ("488264025885aec3771a4b6196d07abe941054d444a8200595040b8166e082a62d1bff6e9"
                                          & "19d29ad171863c78f0b97c8e9ae82ae43d3"), Result),
              ":status: 302" & LF & "cache-control: private" & LF & Date_1 & Location, "RFC 7541 C.6.1");
@@ -112,7 +98,6 @@ procedure Http_2_Tests is
              & Location & "content-encoding: gzip" & LF
              & "set-cookie: foo=ASDJKHQKBZXOQWEOPIUAXQWEOIU; max-age=3600; version=1" & LF, "RFC 7541 C.6.3");
 
-      --  C.1: integers.
       declare
          Into : Buffer;
       begin
@@ -123,7 +108,6 @@ procedure Http_2_Tests is
          Free (Into);
       end;
 
-      --  The encoder, read back by the decoder.
       declare
          Into  : Buffer;
          Fresh : Hpack.Decoder := Hpack.New_Decoder;
@@ -138,7 +122,6 @@ procedure Http_2_Tests is
          Free (Into);
       end;
 
-      --  Malformed blocks.
       declare
          Fresh : Hpack.Decoder := Hpack.New_Decoder;
          Text  : constant String := Decoded (Fresh, From_Hex ("80"), Result);
@@ -153,7 +136,7 @@ procedure Http_2_Tests is
       end;
       declare
          Fresh : Hpack.Decoder := Hpack.New_Decoder;
-         Text  : constant String := Decoded (Fresh, From_Hex ("0085f2b24a87ff"), Result);   --  a name, then
+         Text  : constant String := Decoded (Fresh, From_Hex ("0085f2b24a87ff"), Result);
       begin
          Check (Result = Hpack.Malformed and then Text = "", "Huffman padding that is not all ones");
       end;
@@ -187,7 +170,6 @@ procedure Http_2_Tests is
       begin
          Check (Result = Hpack.Malformed and then Text = "", "a string past the block's end");
       end;
-      --  30-bit codes (ASCII 10, 13 and 22) decode: the end of a "\r" in Huffman.
       declare
          Fresh : Hpack.Decoder := Hpack.New_Decoder;
          Text  : constant String := Decoded (Fresh, From_Hex ("00016184fffffff7"), Result);
@@ -195,9 +177,6 @@ procedure Http_2_Tests is
          Check (Result = Hpack.Decoded and then Text = "a: " & ASCII.CR & LF, "a 30-bit Huffman code");
       end;
    end Hpack_Tests;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  frames
 
    function Frame (Kind, Flags, Stream : Natural; Payload : String) return String is
      (Character'Val (Payload'Length / 65_536) & Character'Val (Payload'Length / 256 mod 256)
@@ -220,11 +199,10 @@ procedure Http_2_Tests is
    No_Error_Code : constant := 0; Protocol : constant := 1; Flow_Control : constant := 3; Closed : constant := 5;
    Frame_Size_Code : constant := 6; Refused_Code : constant := 7; Compression : constant := 9; Calm : constant := 11;
 
-   --  A header block of literal fields: "name" & ASCII.LF & "value" & ASCII.LF ...
    function Block (Lines : String) return String is
       Into  : Buffer;
-      First : Positive := Lines'First;   --  the start of the field's name
-      Name  : Natural := 0;              --  the line break after its name; 0: not seen yet
+      First : Positive := Lines'First;
+      Name  : Natural := 0;
    begin
       for Index in Lines'Range loop
          if Lines (Index) = ASCII.LF then
@@ -250,10 +228,9 @@ procedure Http_2_Tests is
      (Block (":method" & ASCII.LF & "POST" & ASCII.LF & ":scheme" & ASCII.LF & "http" & ASCII.LF & ":path"
              & ASCII.LF & "/up" & ASCII.LF & ":authority" & ASCII.LF & "example.com" & ASCII.LF & Extra));
 
-   --  A frame of the server's output.
    type Frame_Info is record
       Kind, Flags, Stream : Natural := 0;
-      First, Last         : Natural := 0;   --  its payload in the output
+      First, Last         : Natural := 0;
    end record;
    type Frame_List is array (1 .. 256) of Frame_Info;
 
@@ -284,7 +261,6 @@ procedure Http_2_Tests is
      (Character'Pos (Text (Position)) * 2 ** 24 + Character'Pos (Text (Position + 1)) * 2 ** 16
       + Character'Pos (Text (Position + 2)) * 256 + Character'Pos (Text (Position + 3)));
 
-   --  Whether Output holds a GOAWAY with Code.
    function Went_Away (Output : Buffer; Code : Natural) return Boolean is
       Text  : constant String := Content (Output);
       List  : Frame_List;
@@ -295,7 +271,6 @@ procedure Http_2_Tests is
                 List (Index).Kind = Goaway_Kind and then Code_At (Text, List (Index).First + 4) = Code);
    end Went_Away;
 
-   --  Whether Output holds a RST_STREAM for Stream with Code.
    function Was_Reset (Output : Buffer; Stream, Code : Natural) return Boolean is
       Text  : constant String := Content (Output);
       List  : Frame_List;
@@ -307,7 +282,6 @@ procedure Http_2_Tests is
                 and then Code_At (Text, List (Index).First) = Code);
    end Was_Reset;
 
-   --  The frames of Kind in Output, and their payloads joined.
    procedure Frames_Of (Output : Buffer; Kind : Natural; Count : out Natural; Payload : out Buffer;
                         Last_Flags : out Natural) is
       Text  : constant String := Content (Output);
@@ -330,7 +304,6 @@ procedure Http_2_Tests is
    Limits : constant Parser.Limits := (Max_Head_Length => 4096, Max_Body_Length => 1000, others => <>);
    Now    : constant Milliseconds := 1_000;
 
-   --  A session past the client's preface and SETTINGS, its output cleared.
    procedure Open (This : in out Session; Output : in out Buffer; Client_Settings : String := "") is
       Used : Natural;
       Text : constant String := Preface & Frame (Settings_Kind, 0, 0, Client_Settings);
@@ -358,7 +331,6 @@ procedure Http_2_Tests is
       return Item;
    end Next;
 
-   --  The session ends the connection with Code after Data.
    procedure Expect_Goaway (Data : String; Code : Natural; Name : String; Client_Settings : String := "") is
       This   : Session;
       Output : Buffer;
@@ -370,7 +342,6 @@ procedure Http_2_Tests is
       Free (Output);
    end Expect_Goaway;
 
-   --  The session resets Stream with Code after Data, and goes on.
    procedure Expect_Reset (Data : String; Stream, Code : Natural; Name : String) is
       This   : Session;
       Output : Buffer;
@@ -390,7 +361,6 @@ procedure Http_2_Tests is
       Count  : Natural;
       Flags  : Natural;
    begin
-      --  The server's preface: SETTINGS, then a connection window update.
       Start (This, Limits, Output);
       declare
          List  : Frame_List;
@@ -402,7 +372,6 @@ procedure Http_2_Tests is
       end;
       Free (This);
 
-      --  A GET: one HEADERS frame with END_STREAM.
       Open (This, Output);
       Send (This, Frame (Headers_Kind, End_Stream + End_Headers, 1, Get_Block ("/a?b=c")), Output);
       Item := Next (This);
@@ -411,7 +380,6 @@ procedure Http_2_Tests is
       Equal (Content (Into), "GET /a?b=c HTTP/1.1" & CRLF & "Host: example.com" & CRLF & CRLF,
              "in HTTP/1.1 form, :authority as Host");
 
-      --  The answer: HEADERS, then DATA as the window allows.
       Clear (Output);
       declare
          Body_Text : Buffer;
@@ -436,7 +404,6 @@ procedure Http_2_Tests is
       end;
       Check (Open_Streams (This) = 0, "the stream is closed");
 
-      --  PING is echoed; SETTINGS are acknowledged.
       Clear (Output);
       Send (This, Frame (Ping_Kind, 0, 0, "12345678") & Frame (Settings_Kind, 0, 0, Setting (4, 100)), Output);
       Frames_Of (Output, Ping_Kind, Count, Into, Flags);
@@ -445,7 +412,6 @@ procedure Http_2_Tests is
       Check (Count = 1 and then Flags = 1, "SETTINGS are acknowledged");
       Free (This);
 
-      --  A POST with a body in two DATA frames, one padded.
       Open (This, Output);
       Send (This, Frame (Headers_Kind, End_Headers, 3, Post_Block ("content-length" & ASCII.LF & "11" & ASCII.LF))
             & Frame (Data_Kind, 0, 3, "hello"), Output);
@@ -462,7 +428,6 @@ procedure Http_2_Tests is
                              & "Content-Length: 11" & CRLF & CRLF & "hello world", "its body, padding dropped");
       Free (This);
 
-      --  Cookies are joined; trailers end the request and are dropped.
       Open (This, Output);
       Send (This, Frame (Headers_Kind, End_Headers, 1,
                          Post_Block ("cookie" & ASCII.LF & "a=1" & ASCII.LF & "cookie" & ASCII.LF & "b=2" & ASCII.LF))
@@ -478,7 +443,6 @@ procedure Http_2_Tests is
                              & "Content-Length: 1" & CRLF & CRLF & "x", "cookies joined (RFC 9113 8.2.3)");
       Free (This);
 
-      --  A header block in CONTINUATION frames.
       Open (This, Output);
       declare
          Whole : constant String := Get_Block;
@@ -490,7 +454,6 @@ procedure Http_2_Tests is
       end;
       Free (This);
 
-      --  Flow control: the client's window holds the body back.
       Open (This, Output, Client_Settings => Setting (4, 3));
       Send (This, Frame (Headers_Kind, End_Stream + End_Headers, 1, Get_Block), Output);
       Item := Next (This);
@@ -511,7 +474,6 @@ procedure Http_2_Tests is
       Check (Content (Into) = "defgh" and then Flags = End_Stream, "the rest after WINDOW_UPDATE");
       Free (This);
 
-      --  An event stream: open after its head, data as it is pushed, then its end.
       Open (This, Output);
       Send (This, Frame (Headers_Kind, End_Stream + End_Headers, 1, Get_Block ("/events")), Output);
       Item := Next (This);
@@ -535,7 +497,6 @@ procedure Http_2_Tests is
       Check (Count = 1 and then Flags = End_Stream and then Open_Streams (This) = 0, "and ends");
       Free (This);
 
-      --  Limits: a body past Max_Body_Length is refused with 413, a head past Max_Head_Length with 431.
       Open (This, Output);
       Send (This, Frame (Headers_Kind, End_Headers, 1, Post_Block), Output);
       Item := Next (This);
@@ -561,7 +522,6 @@ procedure Http_2_Tests is
       Check (Item.Kind = Refused and then Item.Status = 431 and then not Failed (This), "a head too large: 431");
       Free (This);
 
-      --  A stream the client resets after the server heard of it.
       Open (This, Output);
       Send (This, Frame (Headers_Kind, End_Stream + End_Headers, 1, Get_Block), Output);
       Item := Next (This);
@@ -571,7 +531,6 @@ procedure Http_2_Tests is
              "a reset the server is told of");
       Free (This);
 
-      --  More streams than announced are refused.
       Open (This, Output);
       for Index in 1 .. Max_Streams + 1 loop
          Send (This, Frame (Headers_Kind, End_Stream + End_Headers, 2 * Index - 1, Get_Block), Output);
@@ -580,7 +539,6 @@ procedure Http_2_Tests is
              "stream" & Natural'Image (Max_Streams + 1) & ": REFUSED_STREAM");
       Free (This);
 
-      --  Graceful shutdown.
       Open (This, Output);
       Send (This, Frame (Headers_Kind, End_Stream + End_Headers, 1, Get_Block), Output);
       Go_Away (This, Output);
@@ -593,11 +551,9 @@ procedure Http_2_Tests is
       Free (Into);
    end Session_Tests;
 
-   --  The cases of h2spec that end a stream or the connection, by RFC 9113 section.
    procedure Error_Tests is
       Get : constant String := Get_Block;
    begin
-      --  3.4 and 3.5: the preface.
       declare
          This   : Session;
          Output : Buffer;
@@ -621,7 +577,6 @@ procedure Http_2_Tests is
          Free (Output);
       end;
 
-      --  4.1: unknown frame types and flags are ignored.
       declare
          This   : Session;
          Output : Buffer;
@@ -633,7 +588,6 @@ procedure Http_2_Tests is
          Free (Output);
       end;
 
-      --  4.2: frame sizes.
       Expect_Goaway (Frame (Data_Kind, 0, 1, [1 .. 16_385 => 'x']), Frame_Size_Code, "4.2: a frame past 16384");
       Expect_Goaway (Frame (Ping_Kind, 0, 0, "1234567"), Frame_Size_Code, "6.7: PING of 7 bytes");
       Expect_Goaway (Frame (Settings_Kind, 0, 0, "12345"), Frame_Size_Code, "6.5: SETTINGS not of 6-byte entries");
@@ -642,11 +596,9 @@ procedure Http_2_Tests is
       Expect_Goaway (Frame (Window_Kind, 0, 0, "123"), Frame_Size_Code, "6.9: WINDOW_UPDATE of 3 bytes");
       Expect_Reset (Frame (Priority_Kind, 0, 1, "1234"), 1, Frame_Size_Code, "6.3: PRIORITY of 4 bytes");
 
-      --  4.3: the header compression.
       Expect_Goaway (Frame (Headers_Kind, End_Stream + End_Headers, 1, From_Hex ("be")), Compression,
                      "4.3: a block that does not decode");
 
-      --  5.1: stream states.
       Expect_Goaway (Frame (Data_Kind, 0, 1, "x"), Protocol, "5.1: DATA on an idle stream");
       Expect_Goaway (Frame (Reset_Kind, 0, 1, Four (8)), Protocol, "5.1: RST_STREAM on an idle stream");
       Expect_Goaway (Frame (Window_Kind, 0, 1, Four (1)), Protocol, "5.1: WINDOW_UPDATE on an idle stream");
@@ -660,17 +612,14 @@ procedure Http_2_Tests is
                      "5.1.1: a stream number lower than one already used");
       Expect_Goaway (Frame (Headers_Kind, End_Stream + End_Headers, 2, Get), Protocol, "5.1.1: an even stream");
 
-      --  5.3: priorities.
       Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers + Prioritised, 1, Four (1) & "x" & Get), 1,
                     Protocol, "5.3.1: HEADERS depending on its own stream");
       Expect_Reset (Frame (Priority_Kind, 0, 1, Four (1) & "x"), 1, Protocol,
                     "5.3.1: PRIORITY depending on its own stream");
 
-      --  5.5: an unknown frame in a header block.
       Expect_Goaway (Frame (Headers_Kind, End_Stream, 1, Get) & Frame (16#33#, 0, 1, ""), Protocol,
                      "5.5: an unknown frame in a header block");
 
-      --  6.1 and 6.2: padding, stream 0.
       Expect_Goaway (Frame (Data_Kind, 0, 0, "x"), Protocol, "6.1: DATA on stream 0");
       Expect_Goaway (Frame (Headers_Kind, End_Headers, 1, Post_Block) & Frame (Data_Kind, Padded, 1, Character'Val (5)
                      & "abc"), Protocol, "6.1: padding as long as the payload");
@@ -678,7 +627,6 @@ procedure Http_2_Tests is
       Expect_Goaway (Frame (Headers_Kind, End_Stream + End_Headers + Padded, 1, Character'Val (200) & Get), Protocol,
                      "6.2: padding past the payload");
 
-      --  6.4, 6.5, 6.6, 6.7, 6.8.
       Expect_Goaway (Frame (Reset_Kind, 0, 0, Four (8)), Protocol, "6.4: RST_STREAM on stream 0");
       Expect_Goaway (Frame (Settings_Kind, 0, 1, ""), Protocol, "6.5: SETTINGS on a stream");
       Expect_Goaway (Frame (Settings_Kind, 0, 0, Setting (2, 2)), Protocol, "6.5.2: ENABLE_PUSH of 2");
@@ -690,7 +638,6 @@ procedure Http_2_Tests is
       Expect_Goaway (Frame (Ping_Kind, 0, 1, "12345678"), Protocol, "6.7: PING on a stream");
       Expect_Goaway (Frame (Goaway_Kind, 0, 1, Four (0) & Four (0)), Protocol, "6.8: GOAWAY on a stream");
 
-      --  6.9: windows.
       Expect_Goaway (Frame (Window_Kind, 0, 0, Four (0)), Protocol, "6.9: a connection increment of 0");
       Expect_Reset (Frame (Headers_Kind, End_Headers, 1, Post_Block) & Frame (Window_Kind, 0, 1, Four (0)), 1, Protocol,
                     "6.9: a stream increment of 0");
@@ -703,14 +650,12 @@ procedure Http_2_Tests is
                      & Frame (Settings_Kind, 0, 0, Setting (4, 2 ** 31 - 1)), Flow_Control,
                      "6.9.2: SETTINGS that would push a stream's window past 2^31-1");
 
-      --  6.10: CONTINUATION.
       Expect_Goaway (Frame (Continuation_Kind, End_Headers, 1, Get), Protocol, "6.10: CONTINUATION without HEADERS");
       Expect_Goaway (Frame (Headers_Kind, End_Stream, 1, Get) & Frame (Continuation_Kind, End_Headers, 3, ""), Protocol,
                      "6.10: CONTINUATION on another stream");
       Expect_Goaway (Frame (Headers_Kind, End_Stream, 1, Get) & Frame (Data_Kind, 0, 1, "x"), Protocol,
                      "6.10: DATA in a header block");
 
-      --  8.1: malformed requests.
       Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers, 1,
                            Block (":method" & ASCII.LF & "GET" & ASCII.LF & ":scheme" & ASCII.LF & "http" & ASCII.LF
                                   & "X-Upper" & ASCII.LF & "1" & ASCII.LF & ":path" & ASCII.LF & "/" & ASCII.LF)),
@@ -751,7 +696,6 @@ procedure Http_2_Tests is
                     & Frame (Headers_Kind, End_Headers, 1, Block ("x" & ASCII.LF & "1" & ASCII.LF)), 1, Protocol,
                     "8.1: trailers that do not end the stream");
 
-      --  Abuse: rapid reset, and a header block past every limit.
       declare
          Flood : Buffer;
       begin
@@ -769,9 +713,6 @@ procedure Http_2_Tests is
          Free (Flood);
       end;
    end Error_Tests;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  a live server
 
    Port           : constant Port_Number := 18_479;
    Routes         : Sparrow.Http.Routers.Router (16);
@@ -819,8 +760,6 @@ procedure Http_2_Tests is
       end loop;
    end Await_Server;
 
-   --  Through the curl program, whose HTTP/2 is nghttp2's: an implementation independent of this one. Skipped
-   --  where curl is missing or built without HTTP/2.
    Scratch : constant String := "obj/curl-";
 
    function File_Text (Name : String) return String is
@@ -868,7 +807,7 @@ procedure Http_2_Tests is
 
    type Curl_Answer is record
       Status  : Natural := 0;
-      Version : Unbounded_String;   --  as curl names it: "2", "1.1"
+      Version : Unbounded_String;
       Head    : Unbounded_String;
       Content : Unbounded_String;
    end record;
@@ -916,7 +855,6 @@ procedure Http_2_Tests is
       return Result;
    end Curl;
 
-   --  Whether Head has the header line Name (lower case, as HTTP/2 sends it), with a value.
    function Has_Header (Head : Unbounded_String; Name : String) return Boolean is
      (Ada.Strings.Fixed.Index (To_String (Head), ASCII.LF & Name & ": ") > 0);
 
@@ -980,8 +918,6 @@ procedure Http_2_Tests is
       Check (Answer.Status = 200 and then Answer.Version = "1.1", "HTTP/1.1 still, on the same port" & Kind);
    end Client_Tests;
 
-   --  Many streams at once on one connection, from a client of a few lines: their answers come back each on
-   --  its own stream, however they interleave; a stream reset meanwhile does not disturb the others.
    function Image (Value : Natural) return String is
       Text : constant String := Natural'Image (Value);
    begin
@@ -1007,11 +943,10 @@ procedure Http_2_Tests is
                                  Get_Block ((if Index mod 3 = 0 then "/hello" elsif Index = 7 then "/slow/x"
                                              else "/who/n" & Image (Index)))));
       end loop;
-      Append (Request, Frame (Reset_Kind, 0, 13, Four (8)));   --  stream 13 (/slow) is cancelled
+      Append (Request, Frame (Reset_Kind, 0, 13, Four (8)));
       Send (Socket, Content (Request), Count, Failure);
       Free (Request);
 
-      --  Read frames until every stream but the cancelled one has ended (or the server stops answering).
       while Ended < Streams - 1 loop
          declare
             Part : String (1 .. 65_536);

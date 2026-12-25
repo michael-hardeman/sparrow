@@ -9,16 +9,20 @@ structured logging. One portable spec, one body per platform:
 | macOS, FreeBSD | kqueue | a pipe |
 | Windows | WSAPoll | a loopback socket pair |
 
-The Linux body is tested. The BSD and Windows bodies compile but have not run yet. The specs are SPARK, so
-proved code can call them; the bodies are thin system calls. Nothing here raises: failures come back as
+The Linux body is tested. The BSD and Windows bodies compile but have not run yet. The spec is SPARK, so
+proved code can call it; the bodies are thin system calls. Nothing here raises: failures come back as
 `Error` values (`Would_Block`, `Interrupted`, `Out_Of_Descriptors`, ...).
 
 ```toml
 [[depends-on]]
-sparrow_io = "~1.0.0"
+sparrow_io = "~2.0.0"
 ```
 
 ## Packages
+
+`with Sparrow.IO` gives `Addresses`, `Sockets`, `Events` and `Process`, and its one spec, `src/sparrow-io.ads`, is
+their whole interface. `Addresses` has one body, in `src`; the others have one per platform, in `src/linux`,
+`src/bsd`, `src/posix` and `src/windows`.
 
 | Package | What it does |
 |---|---|
