@@ -57,9 +57,13 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           msys="$LOCALAPPDATA/alire/cache/msys64"
-          "$msys/usr/bin/pacman" -S --noconfirm --needed mingw-w64-x86_64-openssl mingw-w64-x86_64-postgresql \
-            mingw-w64-x86_64-sqlite3
-          # The test programs load these DLLs at run time.
+          "$msys/usr/bin/pacman" -Sy --noconfirm --needed mingw-w64-x86_64-openssl mingw-w64-x86_64-sqlite3 \
+            mingw-w64-ucrt-x86_64-postgresql
+          # MSYS2 builds libpq for ucrt64 only: link its import library alone, and load its DLL after mingw64's.
+          mkdir -p "$RUNNER_TEMP/libpq"
+          cp "$msys/ucrt64/lib/libpq.dll.a" "$RUNNER_TEMP/libpq/"
+          echo "LIBRARY_PATH=$(cygpath -w "$RUNNER_TEMP/libpq")" >> "$GITHUB_ENV"
+          cygpath -u "$msys/ucrt64/bin" >> "$GITHUB_PATH"
           cygpath -u "$msys/mingw64/bin" >> "$GITHUB_PATH"
 
       - name: PostgreSQL test server
