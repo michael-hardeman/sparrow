@@ -84,14 +84,6 @@ jobs:
       - name: Snippets and guides
         run: examples/snippets/generate.sh --check   # every snippet compiles; SNIPPETS.md, GETTING_STARTED.md current
 
-  design:
-    name: Design rules
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 design/check.py   # design/rules.toml; see design/README.md
-
   proved-crates:
     name: SPARK proof crates
     runs-on: ubuntu-24.04

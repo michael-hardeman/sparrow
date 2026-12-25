@@ -635,6 +635,8 @@ package Sparrow.Http with SPARK_Mode is
          List : Member_List (Capacity);
       end record;
 
+      function Group_Alignment return Natural is (Group'Alignment);
+
    end Streams;
 
    package Event_Streams with SPARK_Mode => Off is
@@ -1046,6 +1048,8 @@ package Sparrow.Http with SPARK_Mode is
       type Memory_Buckets (Max_Keys : Positive) is limited new Bucket_Store with record
          Shards : Shard_Array;
       end record;
+
+      function Memory_Buckets_Alignment return Natural is (Memory_Buckets'Alignment);
 
       type Limit is record
          Rate  : Long_Float := 1.0;
@@ -1476,6 +1480,8 @@ package Sparrow.Http with SPARK_Mode is
          Guard : Guarded_Sessions;
       end record;
 
+      function Memory_Table_Alignment return Natural is (Memory_Table'Alignment);
+
    end Sessions;
 
    package Spans with SPARK_Mode => Off is
@@ -1758,6 +1764,8 @@ private
          Streams : Lane_Stream_Array := [others => 0];
          Pipes   : Lane_Pipe_Array := [others => null];
       end record;
+
+      function Lane_Record_Alignment return Natural is (Lane_Record'Alignment);
 
       type Lane_Access is access Lane_Record;
       type Lane_Slots is array (Positive range <>) of Lane_Access with Atomic_Components;
