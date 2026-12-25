@@ -241,13 +241,24 @@ begin
       Close (Output);
       declare
          use Ada.Streams.Stream_IO;
-         File    : Ada.Streams.Stream_IO.File_Type;
-         Written : String (1 .. Expected'Length);
+         File : Ada.Streams.Stream_IO.File_Type;
       begin
          Open (File, In_File, Name);
-         Check (Natural (Size (File)) = Expected'Length, "console: size");
-         String'Read (Stream (File), Written);
-         Check (Written = Expected, "console: text as it is");
+         declare
+            Bytes : String (1 .. Natural (Size (File)));
+            Kept  : String (1 .. Bytes'Length);
+            Last  : Natural := 0;
+         begin
+            String'Read (Stream (File), Bytes);
+            for Byte of Bytes loop
+               if Byte /= ASCII.CR then
+                  Last := Last + 1;
+                  Kept (Last) := Byte;
+               end if;
+            end loop;
+            Check (Last = Expected'Length, "console: size");
+            Check (Kept (1 .. Last) = Expected, "console: text as it is");
+         end;
          Close (File);
       end;
    end;

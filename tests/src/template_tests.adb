@@ -112,7 +112,8 @@ begin
    begin
       Load_Directory (Pages, "templates", Loaded, Failed);
       Check (Loaded = 2 and then Failed = 1, "load a directory");
-      Equal (Failures (Pages), "templates/broken.mustache: line 1: a section that is never closed" & LF,
+      Equal (Failures (Pages),
+             Ada.Directories.Compose ("templates", "broken.mustache") & ": line 1: a section that is never closed" & LF,
              "which file failed, and why");
       Load_Directory (Pages, "no_such_directory", Loaded, Failed);
       Check (Loaded = 0 and then Failed = 1
@@ -179,7 +180,9 @@ begin
       Write ("part.mustache", "p");
       Equal (Page, "two p", "reload: an edited file and an added one");
       Write ("part.mustache", "<b>" & LF & "{{#x}}");
-      Equal (Page, "<pre>" & Folder & "/part.mustache: line 2: a section that is never closed" & LF & "</pre>",
+      Equal (Page,
+             "<pre>" & Ada.Directories.Compose (Folder, "part.mustache") & ": line 2: a section that is never closed"
+             & LF & "</pre>",
              "reload: a failure in place of the page");
       Write ("part.mustache", "q");
       Equal (Page, "two q", "reload: mended");
