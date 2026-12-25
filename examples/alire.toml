@@ -1,6 +1,6 @@
 name = "sparrow_examples"
 description = "Example programs for the Sparrow web stack"
-version = "1.0.0"
+version = "2.0.0"
 
 authors = ["Michael Hardeman"]
 maintainers = ["Michael Hardeman <michael.hardeman@protonmail.com>"]
@@ -13,19 +13,19 @@ executables = ["rest_service", "static_site", "todo_app", "blob_game", "forum", 
 "*".style_checks = ["-gnatyM120"]
 
 [[depends-on]]
-sparrow_core = "~1.0.0"
-sparrow_crypto = "~1.0.0"
-sparrow_io = "~1.0.0"
-sparrow_json = "~1.0.0"
-sparrow_jwt = "~1.0.0"
-sparrow_http = "~1.0.0"
-sparrow_sqlite = "~1.0.0"
-sparrow_templates = "~1.0.0"
-sparrow_open_telemetry = "~1.0.0"
-sparrow_valkey = "~1.0.0"
-sparrow_client = "~1.0.0"
-sparrow_s3 = "~1.0.0"
-sparrow_postgres = "~1.0.0"
+sparrow_core = "~2.0.0"
+sparrow_crypto = "~2.0.0"
+sparrow_io = "~2.0.0"
+sparrow_json = "~2.0.0"
+sparrow_jwt = "~2.0.0"
+sparrow_http = "~2.0.0"
+sparrow_sqlite = "~2.0.0"
+sparrow_templates = "~2.0.0"
+sparrow_open_telemetry = "~2.0.0"
+sparrow_valkey = "~2.0.0"
+sparrow_client = "~2.0.0"
+sparrow_s3 = "~2.0.0"
+sparrow_postgres = "~2.0.0"
 
 [[pins]]
 sparrow_core = { path = "../sparrow_core" }

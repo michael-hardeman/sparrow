@@ -1,6 +1,6 @@
 name = "sparrow_templates"
 description = "Sparrow web stack: Mustache templates over a pluggable data source"
-version = "1.0.0"
+version = "2.0.0"
 
 authors = ["Michael Hardeman"]
 maintainers = ["Michael Hardeman <michael.hardeman@protonmail.com>"]
@@ -21,8 +21,8 @@ freebsd = true
 "*".style_checks = ["-gnatyM120"]
 
 [[depends-on]]
-sparrow_core = "~1.0.0"
-sparrow_json = "~1.0.0"
+sparrow_core = "~2.0.0"
+sparrow_json = "~2.0.0"
 
 # For development, siblings are taken from this repository.
 [[pins]]

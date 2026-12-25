@@ -1,6 +1,6 @@
 name = "sparrow_client"
 description = "Sparrow web stack: outbound HTTP/1.1 and HTTPS"
-version = "1.0.0"
+version = "2.0.0"
 
 authors = ["Michael Hardeman"]
 maintainers = ["Michael Hardeman <michael.hardeman@protonmail.com>"]
@@ -21,9 +21,9 @@ freebsd = true
 "*".style_checks = ["-gnatyM120"]
 
 [[depends-on]]
-sparrow_core = "~1.0.0"
-sparrow_io = "~1.0.0"
-sparrow_crypto = "~1.0.0"
+sparrow_core = "~2.0.0"
+sparrow_io = "~2.0.0"
+sparrow_crypto = "~2.0.0"
 
 # For development, siblings are taken from this repository.
 [[pins]]

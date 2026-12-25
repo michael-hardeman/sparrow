@@ -1,6 +1,6 @@
 name = "sparrow_s3"
 description = "Sparrow web stack: S3 and compatible object stores (Signature V4)"
-version = "1.0.0"
+version = "2.0.0"
 
 authors = ["Michael Hardeman"]
 maintainers = ["Michael Hardeman <michael.hardeman@protonmail.com>"]
@@ -21,9 +21,9 @@ freebsd = true
 "*".style_checks = ["-gnatyM120"]
 
 [[depends-on]]
-sparrow_core = "~1.0.0"
-sparrow_crypto = "~1.0.0"
-sparrow_client = "~1.0.0"
+sparrow_core = "~2.0.0"
+sparrow_crypto = "~2.0.0"
+sparrow_client = "~2.0.0"
 
 # For development, siblings are taken from this repository.
 [[pins]]
