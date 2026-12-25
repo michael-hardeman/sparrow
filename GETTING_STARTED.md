@@ -41,6 +41,10 @@ a web server (`sparrow_http`) needs only OpenSSL.
 Alire may report these as missing on systems whose package names it does not know (macOS, Arch) and ask
 whether to go on. If they are installed, answer yes: the build still works.
 
+On Windows, MSYS2 builds libpq only for its ucrt64 environment, so Alire cannot install it for `sparrow_postgres`.
+Install it yourself in an MSYS2 shell (`pacman -S mingw-w64-ucrt-x86_64-postgresql`), give the linker the folder
+holding `libpq.dll.a` (`LIBRARY_PATH`), and put MSYS2's `ucrt64\bin` on `PATH` after `mingw64\bin`.
+
 ## 3. Make a crate
 
 ```sh

@@ -43,4 +43,6 @@ together.
   its pins, publish from a copy with them removed.
 - **Externals.** The index's `libpq` and `libsqlite3` entries have no Homebrew or Arch package
   names, so `alr` calls those dependencies missing on macOS and Arch even when the libraries are installed.
-  Builds still work there. Adding the names to the index is a separate pull request.
+  Builds still work there. `libpq` names `mingw-w64-x86_64-postgresql` for MSYS2, which MSYS2 no longer
+  builds (only the ucrt64 and clang packages are left); CI installs the ucrt64 one by hand. Fixing the names
+  in the index is a separate pull request.
