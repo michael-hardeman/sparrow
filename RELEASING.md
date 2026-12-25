@@ -38,6 +38,13 @@ together.
 
 ## Notes
 
+Publish goes in this order:
+
+1. sparrow_core
+2. sparrow_io, sparrow_json, sparrow_sqlite, sparrow_postgres, sparrow_crypto
+3. sparrow_templates, sparrow_jwt, sparrow_http, sparrow_valkey, sparrow_client
+4. sparrow_s3, sparrow_open_telemetry
+
 - **Pins.** The `[[pins]]` tables point siblings at `../sparrow_*` for development. Alire ignores pins in
   dependencies, so dependents resolve the published versions. If `alr publish` refuses a manifest because of
   its pins, publish from a copy with them removed.
